@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "csi-lab"
+version = "0.1.0"
+description = "Preserve ESP-CSI logs and inspect capture quality"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+serial = ["pyserial>=3.5,<4"]
+
+[project.scripts]
+csi-lab = "csi_lab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["csi_lab*"]
