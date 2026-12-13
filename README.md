@@ -59,8 +59,10 @@ cd csi-lab
 python3 -m unittest discover -s tests -v
 ```
 
-The public [Forgejo repository](https://git.ardenone.com/jedarden/csi-lab) is the source
-of truth. [GitHub](https://github.com/jedarden/csi-lab) receives a server-side mirror.
+The [Forgejo repository](https://git.ardenone.com/jedarden/csi-lab) is the source
+of truth and is marked public, although the Forgejo instance currently requires
+sign-in for browsing and Git access. The public [GitHub mirror](https://github.com/jedarden/csi-lab)
+is anonymously readable and receives server-side updates.
 Push only to `origin` on Forgejo. Work is tracked using `bead` (bead-rs), with durable
 checkpoints in `.beads/checkpoint/`. See [AGENTS.md](AGENTS.md) for project guidance.
 
