@@ -44,7 +44,13 @@ experiments and evidence for orientation/identity, rather than copying that syst
 Spaxel binary recordings need a future explicit adapter; they are not ESP-CSI CSV.
 Its simulator results do not establish physical accuracy for this project.
 
-## Guides
+## Documentation
+
+- [Application plan and implementation status](docs/plan/plan.md)
+- [Design decisions and experiment notes](docs/notes/README.md)
+- [Research sources and reuse boundaries](docs/research/README.md)
+
+Operational guides:
 
 - [Bench setup and current capability assessment](docs/bench.md)
 - [Capture format and serial usage](docs/capture.md)
