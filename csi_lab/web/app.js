@@ -609,7 +609,21 @@ async function exportSession() {
   }
 }
 
+function renderAllBoards() {
+  const isRunning = (n) => ['starting', 'streaming', 'stale', 'stopping'].includes(n.status);
+  const boards = state.nodes.filter((n) => !n.replay);
+  const running = boards.filter(isRunning);
+  const stopping = running.some((n) => n.status === 'stopping');
+  allow($('#start-all'), running.length < boards.length && !stopping);
+  allow($('#stop-all'), state.nodes.some((n) => isRunning(n) && n.status !== 'stopping'));
+  const streaming = running.filter((n) => n.status === 'streaming').length;
+  setText($('#all-status'), running.length
+    ? `${running.length} of ${boards.length} boards capturing · ${streaming} streaming`
+    : 'No board is capturing');
+}
+
 function render() {
+  renderAllBoards();
   for (const node of state.nodes) renderCard(node);
   renderDrafts();
   renderLabels();
@@ -618,6 +632,8 @@ function render() {
   drawAll();
 }
 
+$('#start-all').addEventListener('click', () => act('/api/capture/start-all', {}));
+$('#stop-all').addEventListener('click', () => act('/api/capture/stop-all', {}));
 $('#undo').addEventListener('click', () => state?.undo && act('/api/labels/undo', { action_id: state.undo.action_id }));
 $('#export').addEventListener('click', exportSession);
 $('#correct form').addEventListener('submit', saveCorrection);

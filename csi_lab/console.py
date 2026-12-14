@@ -75,6 +75,10 @@ class Console:
     def post(self, path, body):
         if path == "/api/capture/start":
             self.controller.start(body.get("node"), body.get("minutes"))
+        elif path == "/api/capture/start-all":
+            self.controller.start_all(body.get("minutes"))
+        elif path == "/api/capture/stop-all":
+            self.controller.stop_all()
         elif path == "/api/capture/stop":
             self.controller.stop(body.get("node"))
         elif path == "/api/labels/start":
@@ -303,9 +307,11 @@ def serve(args) -> int:
         names |= tailnet_names
     peers = TailnetUsers(users)
     servers = [Server((host, args.port), app, names, peers) for host in listen]
-    stopping = threading.Event()
+    # A second signal can interrupt the handler for the first, so it must take no lock:
+    # Event.set() here deadlocked when two arrived together.
+    received = []
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        signal.signal(signum, lambda *_: stopping.set())
+        signal.signal(signum, lambda number, _frame: received.append(number))
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     port = servers[0].server_address[1]
@@ -317,7 +323,8 @@ def serve(args) -> int:
     try:
         for identifier in args.autostart:
             controller.start(identifier)
-        stopping.wait()
+        while not received:
+            time.sleep(0.2)
     finally:
         controller.shutdown()
         for server in servers:

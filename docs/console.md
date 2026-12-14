@@ -59,8 +59,10 @@ retention and transport record; use an exact `/dev/serial/by-id/` entry. Set
 
 ## Guided use
 
-1. **Start capture** on a node. It runs in 300-second segments until you stop it
-   or the time limit passes. There is a gap of a few seconds between segments.
+1. **Start all boards** records every board at once into one session. **Start
+   capture** on a card records just that board. Either runs in 300-second segments
+   until you stop it or the time limit passes, with a gap of a few seconds between
+   segments. Boards that are not replays are included.
 2. Wait for **Streaming**. A node with no frame for five seconds shows **STALE**
    and drops its current values. Three attempts without frames stop as **Failed**
    with the transport's error.
@@ -72,7 +74,8 @@ retention and transport record; use an exact `/dev/serial/by-id/` entry. Set
    times with a reason, **Void** withdraws a report. All of it stays in the log.
    After 60 seconds Undo no longer reopens a report, because that would claim all
    the time since; use Correct.
-5. **Stop capture**, choose the session, **Export**.
+5. **Stop all boards** (or **Stop capture** on one card), choose the session,
+   **Export**. Stopping a capture does not end an open report; press **End label**.
 
 An earlier statement imported with `--intake` appears as *Waiting for your
 confirmation*. Confirming starts a label at that moment; nothing earlier is

@@ -4,6 +4,8 @@ import http.client
 import json
 import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -174,6 +176,29 @@ class SupervisionTests(unittest.TestCase):
         self.assertEqual((parsed.device, str(parsed.known_hosts), parsed.duration),
                          (config.device, config.known_hosts, 12.5))
 
+    def test_start_all_shares_one_session_and_stop_all_stops_every_board(self):
+        replay = NodeConfig("old", "replay", path=str(self.root / "missing"))
+        controller = Controller(self.root / "all", [
+            NodeConfig("a", "synthetic", rate=20), NodeConfig("b", "synthetic", rate=20), replay],
+            min_free_gb=0)
+        self.addCleanup(controller.shutdown)
+        with self.assertRaisesRegex(ValueError, "no capture"):
+            controller.stop_all()
+        controller.start("a")
+        session = controller.session_id()
+        controller.start_all()  # joins the board that is already capturing
+        a, b, old = controller.nodes.values()
+        self.assertTrue(a.running and b.running)
+        self.assertFalse(old.running)
+        self.assertEqual(controller.session_id(), session)
+        self.assertEqual(controller.sessions(), [session])
+        with self.assertRaisesRegex(ValueError, "already capturing"):
+            controller.start_all()
+        controller.stop_all()
+        for node in (a, b):
+            node.thread.join(20)
+        self.assertEqual((a.state, b.state), ("stopped", "stopped"))
+
     def test_shutdown_refuses_new_captures_and_failed_analysis_stops_the_child(self):
         controller = self.controller(NodeConfig("rx", "ssh", ssh="synthetic-host"))
         with patch.object(StreamAnalyzer, "feed_bytes", side_effect=RuntimeError("synthetic analysis fault")):
@@ -203,6 +228,32 @@ class SupervisionTests(unittest.TestCase):
         self.assertFalse(remote_capture.output_closed(write))
         os.close(read)
         self.assertTrue(remote_capture.output_closed(write))
+
+
+class ShutdownTests(unittest.TestCase):
+    def test_a_burst_of_stop_signals_still_exits(self):
+        # `timeout`, a second Ctrl-C and supervisors can signal twice in quick succession.
+        for attempt in range(8):
+            with tempfile.TemporaryDirectory() as directory:
+                process = subprocess.Popen(
+                    [sys.executable, "-u", "-m", "csi_lab.console", "serve", "--demo", "--data", directory,
+                     "--port", "0", "--min-free-gb", "0"],
+                    cwd=Path(__file__).resolve().parents[1], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                try:
+                    self.assertIn(b"CSI Lab console", process.stdout.readline())
+                    time.sleep(0.05)
+                    for _ in range(2000):
+                        if process.poll() is not None:
+                            break
+                        process.send_signal(signal.SIGTERM)
+                    try:
+                        process.wait(15)
+                    except subprocess.TimeoutExpired:
+                        self.fail(f"console hung on attempt {attempt + 1}")
+                finally:
+                    process.kill()
+                    process.wait()
+                    process.stdout.close()
 
 
 class HTTPTests(unittest.TestCase):

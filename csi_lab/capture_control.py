@@ -339,6 +339,26 @@ class Controller:
             node.thread = threading.Thread(target=self._guard, args=(target, node, session), daemon=True)
             node.thread.start()
 
+    def start_all(self, minutes=None):
+        """Start every board that is not already capturing, in one shared session."""
+        with self.lock:
+            boards = [n for n in self.nodes.values() if n.config.transport != "replay"]
+            if any(n.running and n.stopping.is_set() for n in boards):
+                raise ValueError("boards are still stopping; try again in a few seconds")
+            idle = [n.config.id for n in boards if not n.running]
+            if not idle:
+                raise ValueError("every board is already capturing")
+            for identifier in idle:
+                self.start(identifier, minutes)
+
+    def stop_all(self):
+        with self.lock:
+            running = [n for n in self.nodes.values() if n.running]
+            if not running:
+                raise ValueError("no capture is running")
+            for node in running:
+                node.stopping.set()
+
     def stop(self, identifier):
         node = self.node(identifier)
         if not node.running:

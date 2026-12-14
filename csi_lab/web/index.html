@@ -26,11 +26,11 @@
   <details id="guide" open>
     <summary id="guide-title">How to use this</summary>
     <ol>
-      <li><strong>Start capture</strong> on a node. Each node is in a different room.</li>
+      <li><strong>Start all boards</strong>, or <em>Start capture</em> on one card.</li>
       <li>Wait for <em>Streaming</em>. Check frames per second and queue drops.</li>
       <li><strong>Report what is true now</strong> in that room. Press <em>End label</em> when it stops being true.</li>
       <li>Fix mistakes with <em>Undo</em>, <em>Correct</em> or <em>Void</em>. History is kept.</li>
-      <li><strong>Stop capture</strong>, then <strong>Export</strong> the session.</li>
+      <li><strong>Stop all boards</strong>, then <strong>Export</strong> the session.</li>
     </ol>
   </details>
   <p class="legend">
@@ -42,6 +42,12 @@
 </section>
 
 <section id="drafts" class="panel" aria-label="Unconfirmed statements" hidden></section>
+
+<div id="all-boards" class="panel toolbar">
+  <button type="button" id="start-all" class="action" data-off="1" disabled>Start all boards</button>
+  <button type="button" id="stop-all" class="action" data-off="1" disabled>Stop all boards</button>
+  <span id="all-status" role="status"></span>
+</div>
 
 <div class="toolbar">
   <span>Timeline:</span>

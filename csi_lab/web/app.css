@@ -32,6 +32,7 @@ summary { cursor: pointer; font-weight: 600; }
 .key.algorithm { background: var(--algorithm); }
 .key.operator { background: var(--operator); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+#all-boards { position: sticky; top: 4px; z-index: 4; }
 button, select, input { font: inherit; color: inherit; }
 button { background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 7px 12px; cursor: pointer; min-height: 36px; }
 button:hover:not(:disabled) { border-color: var(--muted); }

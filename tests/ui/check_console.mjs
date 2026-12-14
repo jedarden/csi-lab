@@ -77,10 +77,12 @@ try {
   assert.match(await live.innerText(), /unlabeled \(not “empty”\)/);
   check('idle cards show unknown presence, synthetic tag and unlabeled time');
 
-  await live.getByRole('button', { name: 'Start capture' }).click();
-  await quiet.getByRole('button', { name: 'Start capture' }).click();
+  await page.locator('#start-all:enabled').click();
   await status(live).filter({ hasText: 'Streaming' }).waitFor();
-  check('capture starts and streams');
+  await page.locator('#all-status').filter({ hasText: '2 of 2 boards capturing' }).waitFor();
+  assert.match(await status(page.locator('#node-syn-replay')).innerText(), /Not started/);
+  assert.ok(await page.locator('#start-all').isDisabled());
+  check('Start all boards captures every board except replays');
 
   // Prior statement: a draft until confirmed, never backdated.
   assert.match(await page.locator('#drafts').innerText(), /time it was observed is unknown/);
@@ -160,8 +162,13 @@ try {
     await page.screenshot({ path: join(shots, 'console-desktop.png'), fullPage: true });
   }
 
-  await live.getByRole('button', { name: 'Stop capture' }).click();
-  await status(live).filter({ hasText: 'Stopped' }).waitFor();
+  await page.locator('#stop-all').click();
+  for (const card of [live, quiet, replayCard]) {
+    await status(card).filter({ hasText: /Stopped|Finished/ }).waitFor();
+  }
+  await page.locator('#all-status').filter({ hasText: 'No board is capturing' }).waitFor();
+  assert.ok(await page.locator('#stop-all').isDisabled());
+  check('Stop all boards stops every capture');
   await page.locator('#export').click();
   await page.locator('#export-result').filter({ hasText: 'Exported' }).waitFor();
   const exports = join(data, 'exports');
