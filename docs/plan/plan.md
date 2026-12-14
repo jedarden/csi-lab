@@ -17,9 +17,15 @@ presence, person/large-pet/unknown classification, and an honest live x/y/z loca
 The repository has original Python CSV ingestion/quality diagnostics (11 baseline tests), an
 original offline truth-versus-prediction scorer and tests, and operational documentation. The
 original passive acquisition firmware has compiled, loaded, and captured real CSI; its first
-transport trial exposed queue loss that requires improvement. No sensing model, calibrated
+transport trial exposed queue loss that requires improvement. No validated people detector, calibrated
 network, real 3D result, product UI or product deployment exists.
 Completion of this plan does not mean completion of that product or successful hardware testing.
+
+Original exploratory [channel-change analysis](../presence.md) now implements two
+transparent candidates, explicit-empty reference/threshold fitting and separate-session
+scoring. Every result retains unknown person presence; no real empty declarations or
+person-detection model have been fitted. The [SSH capture controller](../remote-capture.md)
+adds repeatable host-local acquisition with explicit subprocess and raw-byte checks.
 
 The [four-host acquisition probes](../remote-usb.md#verified-four-board-acquisition)
 now cover Bench and Lenovo ESP32-S3 boards plus Minisforum and Pi classic ESP32s.
@@ -196,6 +202,7 @@ immutable latest snapshots. No neural-network work or serialization occurs insid
 | Entity | Fields/types and constraints |
 | --- | --- |
 | Existing capture | `raw.log` bytes; `frames.jsonl` schema v1 with source strings, signed-int16 exported I/Q, device/host times, session/node/label/synthetic; `metadata.json` status/counts/errors |
+| Existing exploratory features/reference | schema v1 device-time windows; original valid pair indices; source/PHY identity; log-amplitude medians/MADs; unknown person presence; explicit unavailable states; declared-empty calibration/session/context/artifact hashes; frozen empirical thresholds, not accuracy guarantees |
 | `Installation` (planned) | schema/version/id strings; frame origin/axes; room bounds float[3]; nodes `{id,role,antenna_xyz_m:float[3],orientation,uncertainty_m,firmware_hash}`; radio config; calibration hash |
 | `Session` (planned) | UUID, install hash, UTC start, monotonic origin, boot IDs, code/SDK/model versions, transport, expected sequences, conditions, private label path, split assignment |
 | `LinkFrame` (planned) | tx/rx/boot IDs, sequence uint32, rx time, PHY config, invalid mask, raw samples, gain policy, host time, alignment error; export schema version distinct from existing CSV |
@@ -205,8 +212,10 @@ immutable latest snapshots. No neural-network work or serialization occurs insid
 
 ### 7.2 Source of Truth & Storage
 
-Immutable raw sessions plus independent labels and signed/versioned manifests are authoritative;
-quality/features/models/reports are derived and regenerable. Existing CSV keeps original sample
+Raw sessions plus independent labels and versioned manifests are authoritative;
+quality/features/models/reports are derived and regenerable. Current prototype manifests
+record hashes and declarations, not signed physical provenance; release signing remains
+planned. Existing CSV keeps original sample
 order and first-word flags; amplitude pair indices are not yet physical subcarrier maps.
 Real captures, identities, ground truth, device inventories and firmware backups remain ignored
 under `data/`; only synthetic fixtures and aggregate non-sensitive reports enter Git.
@@ -347,7 +356,8 @@ confidence intervals cannot resolve the gates. Randomize paths/conditions; keep 
 blind to predictions; repeat calibration and assess annotation error (target ≤0.10 m).
 
 Hypotheses: spatial/height diversity lowers held-out vertical error; RF features separate person
-from pet beyond height; uncertainty predicts actual error; USB/IP preserves usable acquisition.
+from pet beyond height; uncertainty predicts actual error; host-local SSH transport preserves
+usable acquisition. USB/IP remains an optional transport requiring separate acceptance.
 For each, preregister controls, effect size, session-bootstrap interval and pass/fail decision.
 No tuning on final test sessions; report unseen-subject and crouch subgroups separately.
 

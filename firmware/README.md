@@ -130,7 +130,11 @@ The source identity/defaults, build and capture evidence remain private under
 ignored `data/provisioning/bench-esp32s3-v0.1.1-filtered-20261214/`,
 `data/bench-original-csi-v0.1.1-filtered-20261214/` and
 `/home/coding/scratch/csi-lab-firmware-build-v0.1.1-filtered/`. Both prior
-all-source captures are preserved; the board is left running filtered v0.1.1.
+all-source captures are preserved; that trial left Bench running filtered v0.1.1.
+The later source-preserving v0.1.3 write passed all three device hash checks, but
+its initial empty capture leaves native-USB runtime recovery unverified. Follow
+the [latest rollout record](../docs/remote-usb.md#latest-v013-rollout-and-controller-checks)
+for the separate recovery diagnostic.
 
 ## Exporter scheduling correction in v0.1.3
 
@@ -152,8 +156,12 @@ not guarantee execution of the idle task. The SDK watchdog stays enabled with
 its existing 5-second timeout and both idle-task checks. No samples are
 intentionally discarded, and the callback, CSV representation and cumulative
 counters are unchanged. Extra scheduling time can increase queue drops under
-overload; this change requires the repeated hardware capture before any
-watchdog or throughput improvement is established. It does not repair the
+overload. A single 60-second Pi repeat recorded 1,899 valid frames, no watchdog
+events and no internal malformed rows; startup UTF-8 noise and a final partial
+row remain rejected. The ordinary 55.30-second interval had 1,928 queue drops
+out of 3,715 candidates (51.90%). This supports the bounded watchdog correction,
+not reliable throughput; traffic/PHY differences prevent a causal capacity
+comparison. It does not repair the
 separate Lenovo startup-adjacent malformed row or prove lossless USB transport.
 
 The pinned standard SDK references are

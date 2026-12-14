@@ -7,9 +7,11 @@ whose position estimates are supported by real measurements.
 
 **Status:** capture/quality software exists; hardware sensing and the product UI are
 unfinished. Synthetic tests establish software behavior, not person/pet detection or
-3D accuracy. Our original firmware records real CSI on the boards attached to
-Bench, Minisforum, Pi and Lenovo; short trials expose transport loss and rejected
-records. The current priority is people detection, beginning with controlled empty
+3D accuracy. All four boards on Bench, Minisforum, Pi and Lenovo have produced real
+CSI with our original firmware. A selected Pi link passed a 60-second controller
+trial; a longer check is running. Bench's post-upgrade startup recovery is pending,
+and other trials expose transport loss and rejected records. The current priority
+is people detection, beginning with controlled empty
 versus occupied-room trials. The separate smallest-object study is deferred. No
 object-size or body-part resolution has been measured. Individual recognition is excluded.
 
@@ -27,6 +29,20 @@ python3 -m csi_lab evaluate --truth examples/evaluation-truth.synthetic.jsonl --
 Capture directories are exclusive: choose another output directory for another run.
 The synthetic fixture exercises ingestion; its numbers do not measure sensing accuracy.
 Raw logs, normalized frames, metadata, and summaries belong in ignored `data/`.
+
+## Collect a remote board
+
+With an existing trusted SSH alias and a provisioned board, run from codinghome:
+
+```bash
+python3 tools/remote_capture.py --ssh minisforum --baud 460800 --duration 30 --node minisforum-rx-01 --session trial-01 --output data/trial-01
+python3 -m csi_lab.presence extract data/trial-01/capture --output data/trial-01/features.json
+```
+
+The default label is `unlabeled`; extraction reports channel features with person
+presence unknown. The [remote capture guide](docs/remote-capture.md) covers exact
+device selection, native USB, Pi's cached Python runtime, failures and recovery.
+Use the [people-trial protocol](docs/people-trials.md) for genuine empty/person labels.
 
 ## Product approach
 
@@ -64,6 +80,7 @@ measured uncertainty. See the [original research protocol](docs/research/feasibi
 - [Original acquisition firmware](firmware/README.md)
 - [Smallest-object detectability study](docs/research/detectability.md)
 - [First people-detection trials](docs/people-trials.md)
+- [Original exploratory signal analysis](docs/presence.md)
 
 Operational guides:
 

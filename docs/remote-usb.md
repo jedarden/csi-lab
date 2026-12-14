@@ -94,8 +94,12 @@ reported output errors does not establish intact transport. Lenovo's rejected
 odd-length record is internal; its cause is unknown. Pi had one startup UTF-8
 failure, four internal CSV rows interrupted by watchdog logs and one final partial
 row. The watchdog reported IDLE1 starvation while the exporter ran on CPU1; SDK
-early logging bypassed normal stream locking and split the rows. A scheduling fix
-and measured repeat are pending. Minisforum's clean short interval does not establish
+early logging bypassed normal stream locking and split the rows. A v0.1.3 scheduling
+fix was flashed and repeated for 60 seconds: 1,899 valid frames, zero watchdog events
+and zero internal malformed rows, with startup noise and a final partial row still
+rejected. Its ordinary 55.30-second interval retained 1,928 / 3,715 queue drops
+(51.90%); it does not establish reliable throughput. No controlled RF comparison
+was made. Minisforum's clean short interval does not establish
 sustained reliability. See [Bench's prior trials](bench.md) for its known drops and
 joined malformed row.
 
@@ -119,6 +123,51 @@ client and a [Linux server](https://www.virtualhere.com/usb_server_software); it
 alternative to evaluate, not a tested recommendation for our exact board. Check
 current licensing and device limits before buying. Native Linux USB/IP avoids
 depending on a vendor client. Do not assume the two protocols are interchangeable.
+
+## Latest v0.1.3 rollout and controller checks
+
+Lenovo and Minisforum now run v0.1.3 with verified image writes and unchanged
+board identities/security flags. Their separate 30-second probes recorded:
+
+| Host | Valid / malformed | Ordinary report interval | Application queue drops |
+| --- | --- | --- | --- |
+| Minisforum | 101 / 1 startup UTF-8 error | 25.24 s; 83 candidates and 83 emitted | 0 / 83 |
+| Lenovo | 1,960 / 1 internal joined CSV row | 25.02 s; 1,751 candidates and 1,695 emitted | 60 / 1,751 (3.43%) |
+
+Neither reported watchdog events. Lenovo's joined row occurs at a buffered-startup
+to live-data transition, with about 61.6 seconds of device time missing. Its full
+90.07-second counter span is not a 30-second live measurement; the table uses only
+the regular report subrun after the gap. This startup/framing problem remains open.
+Bench's equivalent source-preserving v0.1.3 image passed independent checks and
+all three device hash verifications during its single write. Its first 30-second
+post-flash probe produced zero bytes, so runtime/source-match/watchdog quality is
+unavailable. The paused mothership remained inactive and the unrelated Samsung
+interface was not opened. A separate bounded native-USB full-reset diagnostic is
+in progress; the empty capture remains a failed acquisition result.
+
+Pi's source-filtered v0.1.3 first produced no CSI or periodic diagnostics through
+the non-reset controller, despite correct filter syntax and successful byte
+transport. A separate 10-second cached-pyserial reset/setup diagnostic restored 152
+valid selected-source frames, with zero drops in its 74-selected-candidate interval.
+Several setup variables changed, so the exact cause was not isolated.
+
+The reusable controller now offers an explicit classic-UART reset/setup mode.
+Its 60-second Pi trial recorded 994 valid frames, one source/PHY group, startup
+encoding noise and a final partial row, with no internal malformed rows or watchdog
+events. All valid sources match the configured filter. Twelve reports span 55.270 s:
+3,451 total minus 2,541 explicitly filtered = 910 selected candidates, 910 emitted,
+zero queue drops, zero output errors and zero queue change. Read/sent/raw counts
+all equal 471,605 bytes, and terminal restoration and all subprocess exits passed.
+A single 30-minute follow-up is running; no sustained result is claimed yet.
+
+The same controller's earlier native-USB Bench repeat preserved 919,325 bytes with
+all subprocesses successful, 1,280 valid frames, one early internal odd-length row
+and a final partial row. This establishes that short byte-transport check, not
+perfect source framing. See the [controller guide](remote-capture.md) and
+[iteration log](notes/people-first-20261214.md) for preserved failures and fixes.
+
+All recordings remain unlabeled. Clean channel acquisition alone does not establish
+people detection, still-person sensitivity, body-part resolution or 3D coordinates.
 
 ## One-board acceptance trial
 

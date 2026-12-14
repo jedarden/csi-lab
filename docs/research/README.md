@@ -3,8 +3,9 @@
 Our design and experiments follow the user's product requirements: detect people
 and large pets, distinguish those classes, and estimate their positions in 3D.
 The [feasibility protocol](feasibility.md) defines our own hypotheses, controls,
-measurements, and failure criteria. The current priority is the
-[smallest-object study](detectability.md), before pet-envelope work. Original
+measurements, and failure criteria. The current priority is
+[people detection](../people-trials.md); the [smallest-object study](detectability.md)
+and pet-envelope work are deferred. Original
 firmware has acquired real CSI, but no controlled object-size or localization
 result has been established.
 

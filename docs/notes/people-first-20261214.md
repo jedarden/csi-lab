@@ -28,6 +28,13 @@ recordings or copied application code. Standard SDK APIs are dependencies.
 | Target-specific v0.1.2 native-USB / UART profiles | All three additional nodes flashed and received CSI; Minisforum clean during its short measured interval, Lenovo/Pi retained errors | Use measured target profiles; do not generalize one room's traffic or one short interval |
 | Interpret Pi's four internal broken rows as truncation | Raw inspection found watchdog error/backtrace messages splitting each row; retained prefix plus suffix parses with original declared length | Correct the diagnosis to diagnostic interleaving; preserve original raw bytes and parser rejection |
 | Trace watchdog source | Every event reports IDLE1 starvation while `csi_export` runs on CPU1; exact ELF backtraces enter the UART write/ring-buffer path | Fix scheduler starvation while retaining watchdog and diagnostic/drop visibility |
+| Reusable controller on Bench without a device selector | Two serial interfaces exist, including an unrelated device; the controller refused to open either | Select the independently identified ESP32 by its exact stable USB identity |
+| Reusable controller on Pi with default runtime | Pi has no `python3` on its default SSH path | Use the already cached exact Python interpreter through an explicit option; do not install a system package |
+| Bench controller deadline | Importer succeeded but producer failed: five already-read final bytes were not sent after the read/write deadline expired | Preserve failed status and raw prefix; add a bounded final drain with strict read/sent/raw agreement |
+| Deadline-corrected Bench controller | All subprocesses passed; 919,325 bytes matched read/sent/raw with terminal restoration, 1,280 valid frames and two rejected rows | Byte transport passed this probe; early native-USB record corruption still needs separate treatment |
+| Filtered Pi without explicit application reset | Transport passed for 60 s but captured only a 65-byte numeric tail: no CSI, periodic headers or diagnostics | Acquisition failed; valid filter syntax rules out the initial configuration-error hypothesis; run one separate short reset/setup diagnostic |
+| Local timeout regression | One local full-suite run lost the fixture's final partial line, although Bench's full suite passed | Treat as a real producer-stop/consumer-EOF cleanup race; add a bounded EOF drain before interrupting the importer, retaining the exact-byte assertion |
+| Private filtered SDK build | First exact-image pull failed with a missing container lease | One bounded retry succeeded; no daemon/configuration change or floating SDK version |
 
 The SDK watchdog's early/ROM logging bypasses normal stream locks, explaining why
 `fwrite` can report success while diagnostics interrupt a CSV row. The original
@@ -45,11 +52,36 @@ prove the exact splice cause. A scheduler change alone cannot be claimed to fix 
 Firmware v0.1.3 adds a real one-tick pause after at most eight dequeued records,
 including failed exports. A zero-tick delay or `taskYIELD` would leave a ready
 higher-priority exporter ahead of idle. Raw samples, callback work, queue bounds,
-CSV fields, watchdog configuration and drop counters remain intact. Compile and
-host harness results are separate from the pending measured Pi regression.
+CSV fields, watchdog configuration and drop counters remain intact. Both SDK
+builds and the production formatter/exporter harnesses passed. The Pi's single
+60-second v0.1.3 regression recorded 1,899 valid frames, startup UTF-8 noise and a
+final partial row, with zero internal malformed rows or watchdog events. DNS and
+camera services remained healthy. This is a bounded scheduling regression result.
 
-Reusable SSH capture and two original exploratory analysis methods are being
-prepared. Empty-room labels must be supplied by an operator; an unlabeled room is
+Transport remains inadequate: its ordinary 55.30-second interval reported 3,715
+candidates, 1,755 emitted and 1,928 queue drops (51.90%), with 32 additional queued
+records and zero output errors. Ambient traffic and PHY mix were uncontrolled, so
+the change from the prior trial is not a causal throughput measurement. Preserve
+this failed quality result. The subsequent filter experiment retained the same
+code and counters. Its initial non-reset controller attempt failed acquisition;
+the separately recorded combined reset/setup diagnostic restored reception.
+The reusable controller's explicit UART reset mode then recorded 994 valid frames
+in 60 seconds, all from one configured source/PHY group. There were no internal
+malformed rows or watchdog events; startup encoding noise and the final partial
+row remained rejected. Ordinary reports span 55.270 seconds: 3,451 total minus
+2,541 explicitly filtered = 910 selected candidates, 910 emitted and zero queue
+drops/output errors/queue change. Read/sent/raw counts all equal 471,605 bytes.
+A single 30-minute follow-up is running, with health checks and no people labels.
+The selected-link recording also passes the original feature extractor's default
+input policy for 59 of 60 one-second windows; the last partial window remains
+unavailable. This checks processing availability, not person-detection accuracy.
+
+Reusable SSH capture and two original exploratory analysis methods are implemented.
+All 67 Python tests pass on codinghome and Bench, including deterministic deadline,
+EOF-cleanup and reset-sequence regressions. Both production C harnesses pass.
+The [analysis guide](../presence.md) records the candidates, gain confounding and
+the many sparse source/PHY windows in unlabeled captures. No real reference model
+or thresholds have been fitted. Empty-room labels must be supplied by an operator; an unlabeled room is
 not an empty reference. Candidate amplitude changes and temporal variability can
 reflect a person, gain changes, interference or other scene changes. Channel-change
 scores alone do not establish person presence or reliable detection while still.
