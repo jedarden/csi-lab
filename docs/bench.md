@@ -10,7 +10,7 @@ ROM queries and a complete flash read on 2026-12-14 UTC:
 | USB device | One Espressif native USB JTAG/serial device, VID:PID `303a:1001` |
 | Serial interface | `/dev/ttyACM1` at inspection; prefer `/dev/serial/by-id/` |
 | Exact ESP32 variant | ESP32-S3 QFN56 revision v0.2; embedded 4 MB flash and 2 MB PSRAM |
-| Current firmware / CSI output | Source-filtered v0.1.3 images hash-verified; post-flash runtime recovery pending |
+| Current firmware / CSI output | Source-filtered v0.1.3; short native-USB recovery capture received real CSI, with one internal malformed row |
 | Existing Spaxel mothership | Inactive; its desired-state configuration deliberately pauses it |
 | Python / esptool | Available on bench |
 | Python serial package | Not installed in bench's default Python |
@@ -82,9 +82,11 @@ These are acquisition/transport findings from unlabeled captures, not a loss-fre
 acceptance result, detection threshold, minimum-object size or 3D performance.
 Raw data, source identity and manifests stay private. The filtered v0.1.1 build was
 left running after that trial. A later source-preserving v0.1.3 write passed all
-device hash checks, but its first post-flash capture was empty. The
+device hash checks, but its first post-flash capture was empty. A separate vendor
+full-watchdog-reset and native USB setup recovered 424 valid frames in ten seconds,
+with one internal malformed row. The
 [latest rollout record](remote-usb.md#latest-v013-rollout-and-controller-checks)
-tracks the separate native-USB recovery diagnostic. No classifier or validated 3D
+tracks the separate native-USB recovery diagnostic and its limitations. No classifier or validated 3D
 sensing system exists yet.
 
 ## Original implementation boundary

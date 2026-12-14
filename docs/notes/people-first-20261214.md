@@ -34,6 +34,8 @@ recordings or copied application code. Standard SDK APIs are dependencies.
 | Deadline-corrected Bench controller | All subprocesses passed; 919,325 bytes matched read/sent/raw with terminal restoration, 1,280 valid frames and two rejected rows | Byte transport passed this probe; early native-USB record corruption still needs separate treatment |
 | Filtered Pi without explicit application reset | Transport passed for 60 s but captured only a 65-byte numeric tail: no CSI, periodic headers or diagnostics | Acquisition failed; valid filter syntax rules out the initial configuration-error hypothesis; run one separate short reset/setup diagnostic |
 | Local timeout regression | One local full-suite run lost the fixture's final partial line, although Bench's full suite passed | Treat as a real producer-stop/consumer-EOF cleanup race; add a bounded EOF drain before interrupting the importer, retaining the exact-byte assertion |
+| Bench v0.1.3 startup after native-USB flashing | Image checks passed but the first capture was empty | Vendor full-watchdog-reset plus native setup restored 424 valid frames in a separate diagnostic; preserve the failed attempt and avoid claiming one isolated cause |
+| Current native-USB controller on recovered Bench | 1,236 valid frames; exact 904,680-byte accounting; one early internal joined row and final partial row; 28 / 1,041 selected-candidate queue drops | Recovery works for this short check; source framing and throughput remain unresolved |
 | Private filtered SDK build | First exact-image pull failed with a missing container lease | One bounded retry succeeded; no daemon/configuration change or floating SDK version |
 
 The SDK watchdog's early/ROM logging bypasses normal stream locks, explaining why
@@ -71,7 +73,15 @@ malformed rows or watchdog events; startup encoding noise and the final partial
 row remained rejected. Ordinary reports span 55.270 seconds: 3,451 total minus
 2,541 explicitly filtered = 910 selected candidates, 910 emitted and zero queue
 drops/output errors/queue change. Read/sent/raw counts all equal 471,605 bytes.
-A single 30-minute follow-up is running, with health checks and no people labels.
+The single 30-minute follow-up completed: 29,691 valid frames and exact
+14,088,007-byte read/sent/raw agreement, zero internal malformed rows, zero task
+watchdog/fatal markers and zero selected-candidate queue drops. A startup encoding
+error remains in the raw log. Pre/mid/post DNS checks and eight host health samples
+passed. The source stayed fixed but three broad PHY signatures were observed;
+the stricter feature extractor separates short/long guard intervals into four
+groups. The legacy group has 1,766 available one-second windows out of 1,800 under
+the default policy; sparse/partial windows stay unavailable. No people labels or
+real reference model were created. See the [complete report](../remote-usb.md#latest-v013-rollout-and-controller-checks).
 The selected-link recording also passes the original feature extractor's default
 input policy for 59 of 60 one-second windows; the last partial window remains
 unavailable. This checks processing availability, not person-detection accuracy.

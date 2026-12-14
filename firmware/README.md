@@ -132,7 +132,9 @@ ignored `data/provisioning/bench-esp32s3-v0.1.1-filtered-20261214/`,
 `/home/coding/scratch/csi-lab-firmware-build-v0.1.1-filtered/`. Both prior
 all-source captures are preserved; that trial left Bench running filtered v0.1.1.
 The later source-preserving v0.1.3 write passed all three device hash checks, but
-its initial empty capture leaves native-USB runtime recovery unverified. Follow
+its initial capture was empty. A separate vendor full-watchdog-reset and native
+USB setup then recovered 424 valid frames in ten seconds, with one internal
+malformed row; sustained framing is still unverified. Follow
 the [latest rollout record](../docs/remote-usb.md#latest-v013-rollout-and-controller-checks)
 for the separate recovery diagnostic.
 

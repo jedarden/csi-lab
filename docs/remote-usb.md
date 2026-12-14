@@ -116,7 +116,7 @@ raw logs and build/flash/capture manifests remain in ignored private `data/` pat
 referenced by owning bead `csi-dd30bfa2`. The current bench-origin SSH probe could
 not resolve the Minisforum/Lenovo aliases and rejected the unregistered Pi host key;
 no trust bypass or automatic enrollment was used. Bench's native controller setup,
-30-minute captures and interruption/reboot recovery gates remain open.
+longer captures on the other hosts and interruption/reboot recovery gates remain open.
 
 [VirtualHere](https://www.virtualhere.com/usb_client_software) offers a Linux console
 client and a [Linux server](https://www.virtualhere.com/usb_server_software); it is an
@@ -142,8 +142,25 @@ Bench's equivalent source-preserving v0.1.3 image passed independent checks and
 all three device hash verifications during its single write. Its first 30-second
 post-flash probe produced zero bytes, so runtime/source-match/watchdog quality is
 unavailable. The paused mothership remained inactive and the unrelated Samsung
-interface was not opened. A separate bounded native-USB full-reset diagnostic is
-in progress; the empty capture remains a failed acquisition result.
+interface was not opened. A separate vendor full-watchdog-reset plus native
+read/write/no-flow/modem-release setup recovered 424 valid frames in ten seconds.
+Startup confirmed v0.1.3 and the enabled filter; all frames match that source,
+across six PHY groups. Its 5.05-second report interval had 422 total minus 232
+filtered = 190 selected candidates, 190 emitted and zero drops/output errors/queue
+change. One internal malformed CSV row remains. Both subprocesses and exact
+311,205-byte read/sent/raw agreement passed. The prior empty capture stays failed;
+this combined diagnostic does not isolate a single setup cause or establish
+sustained native-USB integrity. The vendor distinguishes core RTS reset from
+full-system watchdog reset for this interface in its
+[reset-mode documentation](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/advanced-options.html#reset-after-operation-after).
+
+A subsequent 30-second invocation of the reusable controller against that v0.1.3
+Bench image also passed all subprocesses and byte checks: 904,680 bytes, 1,236 valid
+frames, one early internal joined row and one final partial row, with zero task
+watchdog events. Regular 25.060-second reports had 1,823 total minus 782 filtered =
+1,041 selected candidates, 1,012 emitted and 28 queue drops (2.69%); queue occupancy
+rose by one and output errors remained zero. Native-USB acquisition is recovered,
+but its framing and throughput gates remain open.
 
 Pi's source-filtered v0.1.3 first produced no CSI or periodic diagnostics through
 the non-reset controller, despite correct filter syntax and successful byte
@@ -158,7 +175,24 @@ events. All valid sources match the configured filter. Twelve reports span 55.27
 3,451 total minus 2,541 explicitly filtered = 910 selected candidates, 910 emitted,
 zero queue drops, zero output errors and zero queue change. Read/sent/raw counts
 all equal 471,605 bytes, and terminal restoration and all subprocess exits passed.
-A single 30-minute follow-up is running; no sustained result is claimed yet.
+The single 30-minute follow-up also passed: 1,800 seconds requested,
+1,800.00275 seconds producer elapsed, all subprocess exits zero and terminal
+restoration acknowledged. Read/sent/raw counts equal 14,088,007 bytes. There were
+29,691 valid frames, all matching the configured source, one startup encoding
+error, zero internal malformed rows and no task-watchdog/abort/reboot markers.
+Ordinary reports span 1,799.55 seconds: 118,766 total minus 89,077 explicitly
+filtered = 29,689 selected candidates/emitted records, with zero invalid,
+oversized, queue-drop or output-error deltas. Queue occupancy started and ended
+at zero. Eight health checks passed, including functional pre/mid/post DNS queries
+from Bench over UDP and TCP; DNS and camera services stayed active at those checks.
+
+Source identity stayed fixed, but PHY did not: 29,619 legacy frames, 71 HT MCS7
+frames and one HT MCS6 frame formed three broad quality signatures. The stricter
+analysis separates the two MCS7 guard-interval settings, giving four groups. With
+the default input policy, the legacy group supplied 1,766 available one-second
+windows out of 1,800; sparse windows and final partial windows stay unavailable.
+No reference model was fitted and person presence remains unknown. The private
+analysis is under `data/hardware/pi-esp32-v0.1.3-filtered-20261214/soak-verification/`.
 
 The same controller's earlier native-USB Bench repeat preserved 919,325 bytes with
 all subprocesses successful, 1,280 valid frames, one early internal odd-length row

@@ -201,5 +201,15 @@ one source/PHY group, no internal malformed rows or watchdog events, and exact
 candidates/emitted records with zero queue drops. Startup encoding noise and the
 final partial row remain in the original raw file. Private evidence is under
 `data/hardware/pi-esp32-v0.1.3-filtered-20261214/controller-reset-60s/`.
-The separate 30-minute follow-up remains in progress; these are transport and
-acquisition observations, not person-detection results.
+The current native-USB Bench v0.1.3 controller repeat also passed: 904,680 bytes,
+1,236 valid frames, one early internal joined row and one final partial row. It
+retained 28 / 1,041 selected-candidate queue drops (2.69%) in the regular report
+interval. Byte transport success is separate from application framing and drops.
+The single 30-minute Pi follow-up also passed transport/acquisition checks: 29,691
+valid frames, exact 14,088,007-byte accounting, zero internal malformed records,
+zero task-watchdog/fatal markers and zero selected-candidate queue drops across
+the ordinary 1,799.55-second diagnostic span. One startup encoding error remains.
+The source stayed fixed while three broad PHY signatures occurred; analysis keeps
+their compatible groups separate. DNS and camera health checks passed. Private
+evidence is under `data/hardware/pi-esp32-v0.1.3-filtered-20261214/soak-verification/`.
+These are acquisition observations, not person-detection results.

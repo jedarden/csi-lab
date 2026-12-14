@@ -8,9 +8,10 @@ whose position estimates are supported by real measurements.
 **Status:** capture/quality software exists; hardware sensing and the product UI are
 unfinished. Synthetic tests establish software behavior, not person/pet detection or
 3D accuracy. All four boards on Bench, Minisforum, Pi and Lenovo have produced real
-CSI with our original firmware. A selected Pi link passed a 60-second controller
-trial; a longer check is running. Bench's post-upgrade startup recovery is pending,
-and other trials expose transport loss and rejected records. The current priority
+CSI with our original firmware. A selected Pi link passed a 30-minute controller
+trial with zero observed queue drops or internal malformed records. Bench recovered after a separate native USB
+reset/setup diagnostic; other trials still expose transport loss and rejected
+records. The current priority
 is people detection, beginning with controlled empty
 versus occupied-room trials. The separate smallest-object study is deferred. No
 object-size or body-part resolution has been measured. Individual recognition is excluded.
