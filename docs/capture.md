@@ -27,7 +27,7 @@ field boundaries require chip/configuration-specific handling before modeling.
 Run from the repository directory:
 
 ```bash
-python3 -m csi_lab capture --input /path/to/receiver.log --output data/session-01/rx-01 --node rx-01 --label north --session session-01
+python3 -m csi_lab capture --input /path/to/receiver.log --output data/session-01/rx-01 --node rx-01 --label unlabeled --session session-01
 python3 -m csi_lab summarize data/session-01/rx-01 > data/session-01/rx-01/quality.json
 ```
 
@@ -42,14 +42,17 @@ In a Python environment with package installation available:
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install '.[serial]'
-.venv/bin/python -m csi_lab capture --port /dev/serial/by-id/REPLACE_WITH_BOARD --baud 115200 --duration 30 --output data/session-02/rx-01 --node rx-01 --label east --session session-02
+.venv/bin/python -m csi_lab capture --port /dev/serial/by-id/REPLACE_WITH_BOARD --baud 115200 --duration 30 --output data/session-02/rx-01 --node rx-01 --label unlabeled --session session-02
 ```
 
-Run serial capture on the host that owns the USB device. Initially that is bench;
-with a functioning remote USB client, bench can also own remote boards. A locally
+Run serial capture on the host that owns the USB device. Bench, Minisforum, Pi and
+Lenovo each have a board; SSH can orchestrate their local serial producers without
+USB/IP. Match the baud to the firmware: current classic ESP32 UART uses 460800;
+native USB uses nominal 115200. A locally
 attached board that still runs other firmware will not magically emit this format.
 Opening a port may toggle reset lines; close other serial consumers first and use a
-scheduled hardware session. The serial backend has not been validated on our board.
+scheduled hardware session. The direct `--port` CLI path has not been exercised on
+the board; measured SSH-producer captures enter the same importer through stdin.
 
 The serial duration is finite by default (30 seconds). It does not impose a deadline
 on file/stdin readers; a live stdin producer must end the stream itself. A Ctrl-C or

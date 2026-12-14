@@ -7,6 +7,10 @@ does not estimate presence, class, position, or identity. Compilation is not
 evidence of real CSI reception. The first v0.1.0 hardware trial received real
 CSI but showed transport queue drops. The v0.1.1 repeat also received real CSI
 and retained drops; a throughput improvement has not been established.
+Version 0.1.2 has now received real CSI on Lenovo, Minisforum and Pi. The
+[four-host probe record](../docs/remote-usb.md#verified-four-board-acquisition)
+reports short intervals, drops and rejected records, including failed integrity
+checks. No controlled sensitivity or sensing performance is established.
 
 ## Targets and receive behavior
 
@@ -64,7 +68,8 @@ profile uses SDK-selected console pins and explicit 8N1/no-flow-control
 configuration. Driver-backed stdio remains blocking, and application TX line
 endings remain LF. Host serial/kernel settings are not changed by the build.
 Neither profile changes the callback, CSV formatter, queue/drop counters or
-raw CSI values. No v0.1.2 hardware reception or throughput result is claimed.
+raw CSI values. The v0.1.2 short probes received real CSI; they do not establish
+sustained reliability or a causal throughput improvement.
 
 
 The v0.1.0 trial imported 2202 real CSI frames in 30 seconds with zero malformed
@@ -127,6 +132,39 @@ ignored `data/provisioning/bench-esp32s3-v0.1.1-filtered-20261214/`,
 `/home/coding/scratch/csi-lab-firmware-build-v0.1.1-filtered/`. Both prior
 all-source captures are preserved; the board is left running filtered v0.1.1.
 
+## Exporter scheduling correction in v0.1.3
+
+The Pi v0.1.2 capture contains four task-watchdog reports: IDLE1 did not run
+in time while CPU1 was executing `csi_export`. Each report interrupted a CSV
+record through the SDK's early/ROM logging path. Concatenating each retained
+prefix with its later numeric suffix after the diagnostic block reconstructs
+the complete declared record (384, 256, 128 and 256 bytes) and passes the
+existing parser. These four errors are diagnostic interleaving, rather than
+proof of missing suffix bytes. The original raw capture remains unchanged.
+The backtraces map into `emit_record` / `fwrite` / the per-byte UART VFS and
+ring-buffer write path in the corresponding v0.1.2 ELF.
+
+Version 0.1.3 calls `vTaskDelay(1)` after each eight dequeued records, counting
+output failures too. This gives lower-priority idle work one actual scheduler
+tick during a continuously ready export backlog. At the configured 100 Hz,
+that tick is 10 ms; `pdMS_TO_TICKS(1)` could be zero and `taskYIELD()` would
+not guarantee execution of the idle task. The SDK watchdog stays enabled with
+its existing 5-second timeout and both idle-task checks. No samples are
+intentionally discarded, and the callback, CSV representation and cumulative
+counters are unchanged. Extra scheduling time can increase queue drops under
+overload; this change requires the repeated hardware capture before any
+watchdog or throughput improvement is established. It does not repair the
+separate Lenovo startup-adjacent malformed row or prove lossless USB transport.
+
+The pinned standard SDK references are
+[`task_wdt.c`](https://github.com/espressif/esp-idf/blob/296b6eab9445fd720e71aecab961e2d3fbca9944/components/esp_system/task_wdt/task_wdt.c#L473)
+(ISR diagnostics),
+[`esp_log.h`](https://github.com/espressif/esp-idf/blob/296b6eab9445fd720e71aecab961e2d3fbca9944/components/log/include/esp_log.h#L99)
+(early logging calls `esp_rom_printf`), and
+[`uart_vfs.c`](https://github.com/espressif/esp-idf/blob/296b6eab9445fd720e71aecab961e2d3fbca9944/components/esp_driver_uart/src/uart_vfs.c#L197)
+(driver-backed character writes and VFS return count). A full `fwrite` count
+is not an end-to-end record integrity acknowledgement.
+
 ## Export contract and bounded work
 
 The Wi-Fi task callback counts candidates before filtering, validates pointers
@@ -182,8 +220,8 @@ set -e
 profile=esp32s3-usb
 chip=esp32s3
 # For classic ESP32 instead: profile=esp32-uart; chip=esp32
-out="/home/coding/scratch/csi-lab-firmware-build-v0.1.2-$chip"
-container="csi-lab-firmware-v012-$chip"
+out="/home/coding/scratch/csi-lab-firmware-build-v0.1.3-$chip"
+container="csi-lab-firmware-v013-$chip"
 mkdir -p "$out"
 docker run --name "$container" --network none \
   --cpus 4 --memory 6g --pids-limit 512 \
@@ -220,13 +258,13 @@ not committed defaults. Record the generated sdkconfig hash for each build.
 
 Host output paths:
 
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/sdkconfig`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/csi_lab_acquire.bin`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/csi_lab_acquire.elf`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/bootloader/bootloader.bin`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/partition_table/partition-table.bin`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/flasher_args.json`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build.log`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.3-<chip>/sdkconfig`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.3-<chip>/build/csi_lab_acquire.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.3-<chip>/build/csi_lab_acquire.elf`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.3-<chip>/build/bootloader/bootloader.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.3-<chip>/build/partition_table/partition-table.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.3-<chip>/build/flasher_args.json`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.3-<chip>/build.log`
 
 The 2026-12-14 v0.1.2 builds use DIO / 4 MB flash. Generated image offsets
 must be read from that target's `build/flasher_args.json`:
@@ -269,6 +307,7 @@ The v0.1.2 SDK builds succeeded on 2026-12-14 using ESP-IDF commit
 
 ```bash
 python3 firmware/tests/check_protocol.py
+python3 firmware/tests/check_export_scheduling.py
 ```
 
 This requires Python 3.11+ and `cc`. It extracts the production C header,
@@ -276,9 +315,15 @@ record and formatter, substitutes a host metadata container, compiles with
 warnings as errors, and feeds the actual emitted synthetic CSV to `CSIParser`.
 It checks every metadata column, full signed byte values at the maximum payload,
 a short record, invalid-word handling and Imaginary/Real order. Use
-`--output-dir /home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/protocol-test` to retain
+`--output-dir /home/coding/scratch/csi-lab-firmware-build-v0.1.3-<chip>/protocol-test` to retain
 the synthetic harness/output. The separate SDK build verifies real field types;
 this host check does not test the callback, queue, USB driver or radio.
 
-Hardware reception, queue behavior under traffic, source filtering on air, and
-capture compatibility still require measured bench validation.
+Sustained capture, record integrity, recovery and controlled sensing still require
+acceptance testing beyond these short hardware probes.
+
+The scheduling check compiles the production exporter against a continuously
+ready synthetic queue and injected output failures at both scheduling
+boundaries. It verifies a one-tick pause at records 8 and 16, including those
+failures. This checks control flow; SDK compilation verifies the real API, and
+only hardware capture can verify watchdog health and acquisition behavior.

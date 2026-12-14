@@ -1,9 +1,9 @@
 # Remote USB and receiver placement
 
 Distributed ESP32s improve coverage by observing different transmitter-to-receiver
-paths. A USB network connection serves a different purpose: bench keeps access to
-flashing, serial logs, and recovery after boards are placed away from its USB ports.
-It is a useful part of this setup, even if the eventual CSI stream uses Wi-Fi.
+paths. Network access to each USB host serves a different purpose: a controller can
+flash, collect serial logs and recover boards placed away from its own USB ports.
+The verified initial path uses SSH, with each host handling its local USB device.
 
 ## Recommended topology
 
@@ -32,14 +32,15 @@ running NixOS with failover DNS. Each has a USB host controller. USB/IP modules 
 available, but its command-line tools are absent. Detailed access/inventory stays
 private; no services, bindings or network configuration were changed by inspection.
 
-Start with host-local serial capture and flashing controlled over SSH from bench.
-The host beside each board handles native USB reset and re-enumeration; bench
-collects the streams and invokes narrowly scoped commands. Provision the required
+Use host-local serial capture and flashing controlled over SSH. The host beside
+each board handles USB reset and re-enumeration. The initial trials below were
+orchestrated from codinghome; the intended bench controller still needs its host
+mapping/trust/account setup. Provision the required
 tools/account/host trust through the applicable managed-host workflow. Existing DNS,
 camera and cluster workloads retain priority and must remain healthy.
 
-Three ESP32 receivers on these three hosts, with a suitable access point transmitting,
-are a candidate spatial experiment. A fourth receiver is optional if measured height
+Three ESP32 receivers, with a suitable access point transmitting, are a candidate
+spatial experiment. A fourth receiver is optional if measured height
 accuracy or coverage calls for it. If an ESP32 is the transmitter, subtract it from
 the receiver count. No node count guarantees 3D sensing. The smallest-object study
 can start with one receiver and one source; do not make more hosts a prerequisite.
@@ -53,6 +54,65 @@ Linux client on bench and serial/JTAG devices. "USB over Ethernet" may mean a pa
 extender using dedicated cable rather than a device reachable over an IP network.
 Those are different purchase categories. Printer-only servers and Windows-only
 clients do not meet this setup's requirements.
+
+## Verified four-board acquisition
+
+On 2026-12-14 all four attached boards were identified and their original 4 MB flash
+images backed up privately before replacement. The three newly attached boards were
+flashed over SSH with our original v0.1.2 firmware; vendor verification matched all
+three written images on each board. Bench retains its previously tested v0.1.1
+source-filtered build. No USB/IP transport was used.
+
+| USB host | Measured chip | Application transport | Short real capture |
+| --- | --- | --- | --- |
+| Bench | ESP32-S3 rev 0.2 | native USB | 1,232 valid / 1 malformed, earlier filtered v0.1.1 trial |
+| Lenovo | ESP32-S3 rev 0.2 | native USB | 1,966 valid / 1 rejected odd-length record, 30.001 s |
+| Minisforum | ESP32-D0WDQ6-V3 rev 3.0 | CP210x UART, 460800 8N1 | 866 valid / 0 malformed, 30.006 s |
+| Pi | ESP32-D0WDQ6-V3 rev 3.0 | CP210x UART, 460800 8N1 | 1,441 valid / 6 malformed, 30 s requested |
+
+The new captures are real and unlabeled; their software producer, importer and
+summary checks passed. These counts reflect different uncontrolled traffic, not a
+comparison of receiver sensitivity. Lenovo had 23 source/PHY groups, Minisforum 16,
+and Pi 25. Select a declared common source and compatible PHY before any spatial or
+object comparison. The operator reports that these nodes are in different rooms,
+at approximate mounting heights of 2 ft (Lenovo/Minisforum), 3 ft (Bench) and 4 ft
+(Pi). These are deployment notes, not independently measured antenna coordinates.
+Treat the current captures as separate room probes; common-source coverage and a
+calibrated geometry for one 3D sensing space are unverified. Simultaneous or
+synchronized four-node acquisition is not established.
+
+Regular diagnostic intervals, excluding buffered startup counts, reported:
+
+| Host | Observed interval | Candidate delta | Emitted delta | Queue drops | Output errors | Queue start → end |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lenovo | 25.030 s | 1,670 | 1,650 | 23 (1.38%) | 0 | 9 → 6 |
+| Minisforum | 25.060 s | 717 | 717 | 0 | 0 | 2 → 2 |
+| Pi | 25.080 s | 1,505 | 1,202 | 289 (19.20%) | 0 | +14 records |
+
+These are application queue-drop fractions, not RF packet-loss estimates. Zero
+reported output errors does not establish intact transport. Lenovo's rejected
+odd-length record is internal; its cause is unknown. Pi had one startup UTF-8
+failure, four internal CSV rows interrupted by watchdog logs and one final partial
+row. The watchdog reported IDLE1 starvation while the exporter ran on CPU1; SDK
+early logging bypassed normal stream locking and split the rows. A scheduling fix
+and measured repeat are pending. Minisforum's clean short interval does not establish
+sustained reliability. See [Bench's prior trials](bench.md) for its known drops and
+joined malformed row.
+
+Pi's failover DNS answered functional UDP and TCP queries from bench before and
+after provisioning/capture; DNS and camera services remained active with no failed
+units. No host configuration, service, network or serial-group changes were made.
+Vendor tools use isolated private environments or an exact signed Nix cache closure;
+this is not a permanent deployment. Pi's initial local package evaluation caused
+temporary memory pressure and was stopped; evaluation moved off-host before the
+small cached tool closure was fetched. Final health checks passed.
+
+Detailed inventories, access addresses, source identities, full recovery images,
+raw logs and build/flash/capture manifests remain in ignored private `data/` paths,
+referenced by owning bead `csi-dd30bfa2`. The current bench-origin SSH probe could
+not resolve the Minisforum/Lenovo aliases and rejected the unregistered Pi host key;
+no trust bypass or automatic enrollment was used. Bench's native controller setup,
+30-minute captures and interruption/reboot recovery gates remain open.
 
 [VirtualHere](https://www.virtualhere.com/usb_client_software) offers a Linux console
 client and a [Linux server](https://www.virtualhere.com/usb_server_software); it is an
@@ -80,8 +140,9 @@ Before scaling out, demonstrate all of these using the actual board and host:
 
 The native Espressif USB interface and USB-to-UART bridge boards can behave
 differently during reset. Test the specific board rather than relying on a generic
-ESP32 compatibility claim. Start conservatively at 115200 baud, then increase only
-after stable flashing and capture are established.
+ESP32 compatibility claim. Match the host baud to the actual UART firmware profile;
+the verified v0.1.2 classic ESP32 profile uses 460800. Native USB's nominal baud is
+not a physical UART throughput setting.
 
 ## Integration boundary
 
@@ -97,6 +158,7 @@ vendor tools on the USB hosts. For the optional USB/IP path, provision client to
 `usbip-host` and server tools. No attach/bind command, module load, firewall change,
 or new USB-sharing service was run during project bootstrap.
 
-With no remote USB host/device available to test, end-to-end remote flashing remains
-unverified. [Linux USB/IP protocol](https://docs.kernel.org/usb/usbip_protocol.html)
-describes the underlying transport.
+Host-local flashing/capture over SSH is verified for these short initial probes.
+USB/IP attachment and its recovery behavior remain unverified.
+[Linux USB/IP protocol](https://docs.kernel.org/usb/usbip_protocol.html) describes
+that optional transport.

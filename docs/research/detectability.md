@@ -1,8 +1,9 @@
 # Smallest repeatably detectable object: original study
 
-Owner: `csi-d14fc094`. Status: protocol established; no controlled object-size
-measurements yet. The user prioritized this study ahead of pet-envelope work and
-the broader 3D product. The [physical model](feasibility.md) explains why carrier
+Owner: `csi-d14fc094`. Status: deferred by the latest user instruction to focus on
+people detection first; no controlled object-size measurements exist. This protocol
+is retained for a future specimen study rather than repurposed as a person detector.
+The [physical model](feasibility.md) explains why carrier
 wavelength does not define a smallest detectable object or a five-inch voxel.
 
 ## Question and scope

@@ -188,6 +188,7 @@ static void export_records(void *ctx)
     csi_record_t record;
     uint32_t emitted = 0;
     uint32_t output_errors = 0;
+    unsigned processed_since_pause = 0;
     int64_t next_status = 0;
     const int64_t interval_us = CONFIG_CSI_LAB_STATUS_SECONDS * INT64_C(1000000);
     for (;;) {
@@ -212,6 +213,15 @@ static void export_records(void *ctx)
                 ++emitted;
             } else {
                 ++output_errors;
+            }
+            /* A continuously ready exporter can starve the idle task even
+             * when UART/USB calls sometimes block. Give it a real scheduler
+             * tick after at most eight dequeued records, including failures.
+             * One millisecond can round to zero at the configured tick rate;
+             * taskYIELD also does not let a lower-priority idle task run. */
+            if (++processed_since_pause == 8) {
+                vTaskDelay(1);
+                processed_since_pause = 0;
             }
         }
     }
@@ -264,7 +274,7 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_set_csi_config(&csi));
     ESP_ERROR_CHECK(esp_wifi_set_csi(true));
     ESP_ERROR_CHECK(esp_wifi_set_promiscuous(true));
-    ESP_LOGI(TAG, "original acquisition v0.1.2 target=%s console=%s uart=%d baud=%" PRIu32
+    ESP_LOGI(TAG, "original acquisition v0.1.3 target=%s console=%s uart=%d baud=%" PRIu32
              " channel=%d source_filter=%s max_bytes=%d queue=%d tx=%u rx=%u",
              CONFIG_IDF_TARGET,
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG

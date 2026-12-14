@@ -7,10 +7,11 @@ whose position estimates are supported by real measurements.
 
 **Status:** capture/quality software exists; hardware sensing and the product UI are
 unfinished. Synthetic tests establish software behavior, not person/pet detection or
-3D accuracy. Our original firmware runs on the bench ESP32-S3 and records real CSI;
-short trials expose transport loss and an unresolved malformed record. The current
-research priority is the smallest repeatably detectable object under controlled
-conditions. No object-size limit has been measured. Individual recognition is excluded.
+3D accuracy. Our original firmware records real CSI on the boards attached to
+Bench, Minisforum, Pi and Lenovo; short trials expose transport loss and rejected
+records. The current priority is people detection, beginning with controlled empty
+versus occupied-room trials. The separate smallest-object study is deferred. No
+object-size or body-part resolution has been measured. Individual recognition is excluded.
 
 ## Try it without hardware
 
@@ -62,6 +63,7 @@ measured uncertainty. See the [original research protocol](docs/research/feasibi
 - [Offline class/coordinate evaluation](docs/evaluation.md)
 - [Original acquisition firmware](firmware/README.md)
 - [Smallest-object detectability study](docs/research/detectability.md)
+- [First people-detection trials](docs/people-trials.md)
 
 Operational guides:
 

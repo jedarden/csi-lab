@@ -6,6 +6,11 @@ release requirements. The [application plan](plan/plan.md) defines draft perform
 and usability targets; the [original research protocol](research/feasibility.md)
 records our hypotheses, controls, and no-go decisions.
 
+The latest priority is [people detection first](people-trials.md). Pet-envelope,
+small-object and 3D acceptance remain later work; current unattended captures are
+unlabeled. The people-first protocol defines reference, validation, moving/still
+person trials and confounder controls before any accuracy claim.
+
 ## Record enough context
 
 Each recording needs a unique session ID, pseudonymous subject/pet token where

@@ -21,11 +21,21 @@ transport trial exposed queue loss that requires improvement. No sensing model, 
 network, real 3D result, product UI or product deployment exists.
 Completion of this plan does not mean completion of that product or successful hardware testing.
 
-**Current priority:** the user deferred pet-envelope definition and requested the
-[smallest repeatably detectable object study](../research/detectability.md), owned
-by `csi-d14fc094`, before the broader product work. One receiver plus a source can
-begin that study. Start spatial comparisons with three receivers if available; a
-fourth is an evidence-driven option, not a guaranteed minimum for CSI 3D sensing.
+The [four-host acquisition probes](../remote-usb.md#verified-four-board-acquisition)
+now cover Bench and Lenovo ESP32-S3 boards plus Minisforum and Pi classic ESP32s.
+Original flash backups, target-specific builds, verified writes and short real CSI
+captures exist. Queue loss and internally rejected/truncated records remain; no
+controlled object-size trial, common-source synchronized capture or calibrated
+node geometry has passed. These probes do not complete Phase 0 or Phase 1.
+
+**Current priority:** the user now requests people detection first and has deferred
+the separate [smallest-object study](../research/detectability.md), owned by
+`csi-d14fc094`, along with pet-envelope work. Begin with labeled empty-versus-person
+room trials. Later sensitivity to isolated body movement must be distinguished from
+locating distinct body parts; neither is established. Four receivers are available
+in different rooms, which currently supply separate deployment/sensitivity probes.
+One receiver plus a source can begin presence trials. Receiver count and mounting
+height do not establish calibrated 3D sensing.
 
 Existing commands and their limits are in [capture](../capture.md); host and remote-device
 context is in [bench](../bench.md) and [remote USB](../remote-usb.md). [Notes](../notes/README.md)

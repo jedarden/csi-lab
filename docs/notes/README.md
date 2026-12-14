@@ -33,9 +33,20 @@ artifacts in ignored `data/`, with verification evidence on the owning bead.
   paused. Managed bench changes use `declarative-config` and its NixOS/GitOps flow.
 - USB-over-LAN supports device access and recovery. Receiver placement supplies RF
   diversity; multiple ordinary ESP32s are not a phase-coherent antenna array.
+- Prioritize people detection and controlled empty-versus-person trials. The
+  [smallest-object study](../research/detectability.md) and pet-envelope work are
+  deferred by the latest user steering. All four hosts have produced real CSI with original
+  firmware; [short acquisition results](../remote-usb.md#verified-four-board-acquisition)
+  retain drops and rejected records. Placement coordinates and independent timed
+  empty/person labels are still required; an unlabeled room is not an empty baseline.
+  Compare original analysis approaches and retain failed attempts while the operator
+  is unavailable. Isolated body-movement sensitivity and body-part localization are
+  different future measurements, with no established resolution.
 
 ## Where to record new evidence
 
+- [People-first iteration log](people-first-20261214.md): attempts, failures,
+  corrected diagnoses and the remaining physical acceptance boundary.
 - [Bench assessment](../bench.md): observed host/device readiness and firmware path.
 - [Capture guide](../capture.md): supported format, artifacts, and diagnostic limits.
 - [Experiment protocol](../experiments.md): labels, local session context, splits,
