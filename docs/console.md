@@ -143,6 +143,25 @@ error bound. Slices keep the recording session ID: keep all slices of one sessio
 in the same calibration or held-out split. `presence fit` still needs your own
 [empty declarations](presence.md#commands-and-calibration-boundary).
 
+## Overnight background
+
+`tools/night_baseline.py start` asks the running console to capture every board;
+`report` measures how far each board's average signal pattern moved between
+10-minute blocks and against earlier nights, and writes it to
+`data/console/night/`. It writes no labels: a quiet window is not a verified
+empty room. To run both nightly on the console host (lost on reboot):
+
+```bash
+for job in "start 03:00" "report 05:05"; do set -- $job
+  systemd-run --user --unit=csi-night-$1 --working-directory="$PWD" --property=UMask=0077 \
+    --on-calendar="*-*-* $2:00 America/New_York" "$(command -v python3)" tools/night_baseline.py $1
+done
+systemctl --user stop csi-night-start.timer csi-night-report.timer   # to turn it off
+```
+
+The console must be running with `--minutes` of at least 120, and it stops
+captures when disk space falls to its free-space floor.
+
 ## Tests
 
 ```bash
