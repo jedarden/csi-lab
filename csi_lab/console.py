@@ -29,6 +29,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import uuid
 
+from . import __version__
 from .capture_control import Controller, NodeConfig, REPOSITORY, load_nodes
 from .export import export_session
 from .labels import LabelError, LabelStore, TRANSITION_MARGIN_SECONDS
@@ -55,7 +56,7 @@ class Console:
         # Taken before the nodes are read one by one: a point numbered after
         # this is left for the next request instead of being skipped.
         cursor = next(controller.sequence)
-        return {"boot_id": self.boot_id, "server_time": now, "cursor": cursor,
+        return {"version": __version__, "boot_id": self.boot_id, "server_time": now, "cursor": cursor,
                 "session_id": controller.session_id(), "sessions": controller.sessions()[:20],
                 "free_gb": round(controller.free_gb(), 1), "max_minutes": controller.max_minutes,
                 "bucket_seconds": BUCKET_SECONDS, "window_policy": WINDOW_POLICY,
@@ -69,8 +70,19 @@ class Console:
             raise LabelError("a replay shows recorded data; live labels would not describe it")
         return node
 
-    def _current_session(self, node):
-        return self.controller.session_id() if node.running else None
+    def _room(self, identifier):
+        """The room of this node and every live board in it: one report covers them all."""
+        node = self._label_node(identifier)
+        room = node.config.room
+        members = [n for n in self.controller.nodes.values()
+                   if room and n.config.room == room and n.config.transport != "replay"]
+        return room or node.config.id, members or [node]
+
+    def _report(self, identifier):
+        room, members = self._room(identifier)
+        return [n.config.id for n in members], {
+            "room": room, "synthetic": any(n.synthetic for n in members),
+            "session_id": self.controller.session_id() if any(n.running for n in members) else None}
 
     def post(self, path, body):
         if path == "/api/capture/start":
@@ -82,12 +94,18 @@ class Console:
         elif path == "/api/capture/stop":
             self.controller.stop(body.get("node"))
         elif path == "/api/labels/start":
-            node = self._label_node(body.get("node"))
+            nodes, report = self._report(body.get("node"))
             return self.store.start(
-                node.config.id, body.get("presence"), body.get("posture"),
+                nodes, body.get("presence"), body.get("posture"),
                 confirmed_empty=body.get("confirmed_empty", False), note=body.get("note", ""),
-                session_id=self._current_session(node), client_time=body.get("client_time"),
-                synthetic=node.synthetic)
+                client_time=body.get("client_time"), **report)
+        elif path == "/api/labels/add":
+            nodes, report = self._report(body.get("node"))
+            return self.store.add(
+                nodes, body.get("presence"), body.get("posture"),
+                start_at=body.get("start_at"), end_at=body.get("end_at"),
+                confirmed_empty=body.get("confirmed_empty", False), note=body.get("note", ""),
+                client_time=body.get("client_time"), **report)
         elif path == "/api/labels/end":
             return self.store.end(body.get("label_id"))
         elif path == "/api/labels/correct":
@@ -101,11 +119,10 @@ class Console:
             draft = self.store.drafts.get(body.get("draft_id"))
             if draft is None:
                 raise LabelError("that draft is not pending")
-            node = self._label_node(draft["node"])
+            nodes, report = self._report(draft["node"])
             return self.store.confirm_draft(
-                draft["draft_id"], still_true=body.get("still_true"),
-                session_id=self._current_session(node), client_time=body.get("client_time"),
-                synthetic=node.synthetic)
+                draft["draft_id"], still_true=body.get("still_true"), nodes=nodes,
+                client_time=body.get("client_time"), **report)
         elif path == "/api/drafts/dismiss":
             self.store.dismiss_draft(body.get("draft_id"))
         elif path == "/api/export":
@@ -168,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if url.path in ASSETS:
                 name, kind = ASSETS[url.path]
-                return self.send(HTTPStatus.OK, (WEB / name).read_bytes(), kind)
+                return self.send(HTTPStatus.OK, self.server.assets[name], kind)
             if url.path == "/api/state":
                 since = int(parse_qs(url.query).get("since", ["0"])[0])
                 return self.json(app.state(since))
@@ -243,6 +260,8 @@ class Server(ThreadingHTTPServer):
     def __init__(self, address, app, allowed_names, peers=None):
         super().__init__(address, Handler)
         self.app = app
+        # Read once: an updated checkout must not put a new page on an old server.
+        self.assets = {name: (WEB / name).read_bytes() for name, _ in ASSETS.values()}
         self.peers = peers or TailnetUsers()
         self.policy = content_security_policy()
         port = self.server_address[1]

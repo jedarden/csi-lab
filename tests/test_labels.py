@@ -44,6 +44,65 @@ class LabelCase(unittest.TestCase):
         return LabelStore(self.root / "labels.jsonl", clock=self.clock)
 
 
+class RoomReportTests(LabelCase):
+    def state(self, node):
+        return sorted((r["presence"], r["status"], r["end_at"] is None)
+                      for r in self.store.labels.values() if r["node"] == node)
+
+    def undo(self):
+        self.store.undo(self.store.snapshot()["undo"]["action_id"])
+
+    def test_one_report_covers_every_board_and_acts_as_one(self):
+        first = self.store.start(["a", "b"], "person_present", "seated", room="synthetic room")
+        self.clock.advance(5)
+        self.assertEqual(self.store.start(["a", "b"], "person_present", "seated")["label_id"], first["label_id"])
+        self.assertEqual(len(self.store.labels), 2)
+        self.assertEqual({(r["group_id"], r["room"]) for r in self.store.labels.values()},
+                         {(first["group_id"], "synthetic room")})
+        self.store.end(first["label_id"])
+        for node in ("a", "b"):
+            self.assertEqual(self.state(node), [("person_present", "active", False)])
+        self.undo()
+        self.assertEqual(self.state("b"), [("person_present", "active", True)])
+        self.store.correct(first["label_id"], self.store.labels[first["label_id"]]["revision"],
+                           {"posture": "still"}, "synthetic")
+        self.assertEqual({r["posture"] for r in self.store.labels.values()}, {"still"})
+        self.store.void(first["label_id"], "synthetic")
+        self.assertEqual({r["status"] for r in self.store.labels.values()}, {"void"})
+        self.assertEqual(len(self.reload().labels), 2)
+
+    def test_replacing_part_of_a_group_ends_all_of_it(self):
+        self.store.start(["a", "b"], "unknown")
+        self.clock.advance(5)
+        self.store.start("a", "person_present", "moving")
+        self.assertIsNone(self.store.open_label("b"))
+        self.undo()
+        self.assertIsNotNone(self.store.open_label("b"))
+
+    def test_past_intervals_are_marked_without_replacing_anything(self):
+        live = self.store.start(["a", "b"], "person_present", "seated")
+        self.clock.advance(60)
+        span = lambda start, end: {"start_at": iso(BASE + timedelta(seconds=start)),
+                                   "end_at": iso(BASE + timedelta(seconds=end))}
+        with self.assertRaisesRegex(LabelError, "already has a report"):
+            self.store.add(["a", "b"], "unknown", **span(-30, 10))
+        with self.assertRaisesRegex(LabelError, "future"):
+            self.store.add("c", "unknown", **span(10, 600))
+        with self.assertRaisesRegex(LabelError, "after start"):
+            self.store.add("c", "unknown", **span(10, 10))
+        with self.assertRaisesRegex(LabelError, "explicit confirmation"):
+            self.store.add(["a", "b"], "empty", **span(-60, -30))
+        self.assertEqual(len(self.store.labels), 2)
+        past = self.store.add(["a", "b"], "empty", confirmed_empty=True, **span(-60, -30))
+        self.assertEqual(past["provenance"]["kind"], "operator_retrospective")
+        self.assertEqual(past["end_at"], iso(BASE - timedelta(seconds=30)))
+        self.assertEqual(len(self.store.labels), 4)
+        self.assertIsNone(self.store.labels[live["label_id"]]["end_at"])
+        self.clock.advance(3600)
+        self.undo()  # Withdrawing an added interval is safe at any time.
+        self.assertEqual({r["status"] for r in self.store.labels.values() if r["presence"] == "empty"}, {"void"})
+
+
 class StoreTests(LabelCase):
     def undo(self):
         return self.store.undo(self.store.snapshot()["undo"]["action_id"])

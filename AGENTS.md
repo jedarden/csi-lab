@@ -38,5 +38,7 @@ Forgejo is authoritative; GitHub is a server-side public mirror. Work on `main`.
   exist yet; `csi_lab/console.py` is a channel-trace and operator-labeling console
   (`docs/console.md`). Every UI entry point must mount Agentation and verify
   agentation-root; after UI changes run `tests/ui/check_console.mjs`.
+  The page header shows the version so the operator can quote it. Bump the semver
+  in `pyproject.toml` and `csi_lab/__init__.py` with every console change.
 - Operator labels are ground truth records. Only an explicit operator action may
   create, extend or end one, and `empty` needs explicit confirmation.

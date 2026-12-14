@@ -29,8 +29,9 @@ const imported = spawnSync('bash', ['-c', 'set -o pipefail; python3 -m csi_lab.s
 assert.equal(imported.status, 0, String(imported.stderr));
 
 writeFileSync(join(work, 'nodes.json'), JSON.stringify({ nodes: [
-  { id: 'syn-live', transport: 'synthetic', room: 'synthetic fixture', rate: 20 },
-  { id: 'syn-quiet', transport: 'synthetic', room: 'synthetic fixture', rate: 20, silence_after: 6 },
+  // Two boards in one room: a single report must cover both.
+  { id: 'syn-live', transport: 'synthetic', room: 'synthetic office', rate: 20 },
+  { id: 'syn-quiet', transport: 'synthetic', room: 'synthetic office', rate: 20, silence_after: 6 },
 ] }));
 writeFileSync(join(work, 'statement.json'), JSON.stringify({ statement: 'SYNTHETIC: I am sitting near syn-live', node: 'syn-live',
   presence: 'person_present', posture: 'seated', recorded_at: new Date().toISOString(), observed_at: null }));
@@ -70,11 +71,26 @@ try {
   const live = page.locator('#node-syn-live');
   const quiet = page.locator('#node-syn-quiet');
   const status = (card) => card.locator('.status');
-  const pressed = (card, key) => card.locator(`[data-report="${key}"]`);
+  const room = page.locator('#room-synthetic-office');
+  const pressed = (key) => room.locator(`[data-report="${key}"]`);
+  const current = (text) => room.locator('.current').filter({ hasText: text });
+  const apiState = async () => (await fetch(`http://127.0.0.1:${port}/api/state`)).json();
+  const openDetails = (card) => card.locator('details.signal > summary').click();
+  // Centred first: the pinned start/stop bar would otherwise cover the lane.
+  const lane = async () => {
+    const canvas = room.locator('canvas.states');
+    await canvas.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    const box = await canvas.boundingBox();
+    const at = (fraction, row) => [box.x + 64 + fraction * (box.width - 64), box.y + row * 14 + 7];
+    return { at };
+  };
   await status(live).filter({ hasText: 'Not started' }).waitFor();
+  const version = /^version = "(.+)"$/m.exec(readFileSync(join(repo, 'pyproject.toml'), 'utf8'))[1];
+  await page.locator('#version').filter({ hasText: `v${version}` }).waitFor();
   assert.match(await live.innerText(), /Person presence: UNKNOWN/);
   assert.match(await live.innerText(), /SYNTHETIC/);
-  assert.match(await live.innerText(), /unlabeled \(not “empty”\)/);
+  assert.match(await room.innerText(), /unlabeled \(not “empty”\)/);
+  assert.equal(await page.locator('.room-lanes').count(), 1, 'a replay has no room row');
   check('idle cards show unknown presence, synthetic tag and unlabeled time');
 
   await page.locator('#start-all:enabled').click();
@@ -89,32 +105,35 @@ try {
   assert.equal(await page.locator('#labels tbody tr').count(), 0);
   const beforeConfirm = Date.now();
   await page.locator('button.confirm-draft').click();
-  await live.locator('.current').filter({ hasText: 'seated' }).waitFor();
+  await current('seated').waitFor();
   const afterConfirm = await (await fetch(`http://127.0.0.1:${port}/api/state`)).json();
   assert.ok(Date.parse(afterConfirm.labels[0].start_at) >= beforeConfirm - 2000);
   assert.equal(afterConfirm.labels[0].provenance.kind, 'operator_confirmed_statement');
   await page.locator('#drafts').waitFor({ state: 'hidden' });
   check('statement draft needs confirmation and starts at confirmation time');
 
-  await pressed(live, 'standing').click();
-  await live.locator('.current').filter({ hasText: 'standing' }).waitFor();
-  assert.equal(await pressed(live, 'standing').getAttribute('aria-pressed'), 'true');
+  await pressed('standing').click();
+  await current('standing').waitFor();
+  assert.equal(await pressed('standing').getAttribute('aria-pressed'), 'true');
+  const covered = (await apiState()).labels.filter((l) => l.posture === 'standing');
+  assert.deepEqual(covered.map((l) => l.node).sort(), ['syn-live', 'syn-quiet']);
+  assert.equal(new Set(covered.map((l) => l.group_id)).size, 1);
   assert.equal(await page.locator('#labels tbody tr').count(), 2);
   await page.waitForTimeout(12000); // Longer than both transition margins.
-  await live.locator('button.end').click();
-  await live.locator('.current').filter({ hasText: 'No report' }).waitFor();
+  await room.locator('button.end').click();
+  await current('No report').waitFor();
   check('start, switch posture and stop a report');
 
-  await pressed(live, 'empty').click();
-  const startEmpty = live.getByRole('button', { name: 'Start “room empty”' });
+  await pressed('empty').click();
+  const startEmpty = room.getByRole('button', { name: 'Start “room empty”' });
   assert.ok(await startEmpty.isDisabled(), 'empty must need explicit confirmation');
-  await live.locator('.confirm-empty input[type=checkbox]').check();
+  await room.locator('.confirm-empty input[type=checkbox]').check();
   await startEmpty.click();
-  await live.locator('.current').filter({ hasText: 'room empty (confirmed)' }).waitFor();
+  await current('room empty (confirmed)').waitFor();
   check('empty requires an explicit confirmation');
 
   await page.locator('#undo').click();
-  await live.locator('.current').filter({ hasText: 'No report' }).waitFor();
+  await current('No report').waitFor();
   assert.equal(await page.locator('#labels tbody tr.void').count(), 1);
   check('undo voids the mistaken report and keeps it visible');
 
@@ -135,6 +154,41 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('#labels tbody tr.void').length === 2);
   check('void with a reason');
 
+  // Drag over a stretch before anything was reported, on the "Empty" row.
+  const before = (await apiState()).labels.length;
+  let { at } = await lane();
+  await page.mouse.move(...at(0.2, 4));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.4, 4), { steps: 5 });
+  await page.mouse.up();
+  await dialog.filter({ hasText: 'what was true then' }).waitFor();
+  assert.equal(await dialog.locator('select[name=presence]').inputValue(), 'empty');
+  await dialog.getByRole('button', { name: 'Save report' }).click();
+  assert.ok(await dialog.isVisible(), 'a past empty room needs the tick too');
+  assert.equal((await apiState()).labels.length, before);
+  await dialog.locator('input[name=confirmed_empty]').check();
+  await dialog.getByRole('button', { name: 'Save report' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  const added = (await apiState()).labels.filter((l) => l.provenance.kind === 'operator_retrospective');
+  assert.equal(added.length, 2);
+  assert.equal((await apiState()).labels.length, before + 2);
+  const length = (Date.parse(added[0].end_at) - Date.parse(added[0].start_at)) / 1000;
+  assert.ok(length > 45 && length < 75, `dragged a fifth of five minutes, got ${length}s`);
+  await page.locator('#labels tbody tr').filter({ hasText: 'marked afterwards' }).waitFor();
+  check('dragging the timeline marks a past interval for every board in the room');
+
+  ({ at } = await lane());
+  await page.mouse.click(...at(0.3, 4));
+  await dialog.filter({ hasText: 'Correct a report' }).waitFor();
+  await dialog.getByRole('button', { name: 'Void this report' }).click();
+  assert.ok(await dialog.isVisible(), 'voiding needs a reason');
+  await dialog.locator('input[name=reason]').fill('synthetic: dragged by mistake');
+  await dialog.getByRole('button', { name: 'Void this report' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok((await apiState()).labels.filter((l) => l.provenance.kind === 'operator_retrospective')
+    .every((l) => l.status === 'void'));
+  check('clicking a bar opens it, and voiding needs a reason');
+
   await status(quiet).filter({ hasText: 'STALE' }).waitFor();
   assert.equal(await quiet.locator('[data-tile=fps]').innerText(), '—');
   check('a silent node is shown stale with no current rate');
@@ -142,11 +196,14 @@ try {
   const replayCard = page.locator('#node-syn-replay');
   await replayCard.getByRole('button', { name: 'Start capture' }).click();
   await status(replayCard).filter({ hasText: 'Streaming' }).waitFor();
+  await openDetails(replayCard);
   await replayCard.locator('.track-title output').filter({ hasText: /^\d/ }).first().waitFor();
-  assert.match(await replayCard.innerText(), /REPLAY[\s\S]*live labeling is off/);
+  assert.match(await replayCard.innerText(), /REPLAY[\s\S]*cannot be labelled/);
   assert.equal(await replayCard.locator('[data-report]').count(), 0);
   check('replay streams recorded frames at pace, tagged, and cannot be labelled');
 
+  await openDetails(live);
+  await page.waitForTimeout(500);
   const painted = await live.locator('canvas').evaluateAll((canvases) => canvases.map((canvas) => {
     const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
     let count = 0;
@@ -156,7 +213,13 @@ try {
   assert.ok(painted.every((count) => count > 100), `blank track: ${painted}`);
   await live.locator('canvas').nth(1).hover({ position: { x: 900, y: 20 } });
   await page.locator('#tooltip').filter({ hasText: 'Your report' }).waitFor();
-  check('all tracks are drawn and the shared crosshair reports values');
+  const lanes = await room.locator('canvas').evaluateAll((canvases) => canvases.map((canvas) =>
+    canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.filter((v, i) => i % 4 === 3 && v).length));
+  assert.ok(lanes.length === 3 && lanes.every((count) => count > 100), `blank timeline lane: ${lanes}`);
+  ({ at } = await lane());
+  await page.mouse.move(...at(0.98, 1));
+  await page.locator('#tooltip').filter({ hasText: 'syn-quiet' }).waitFor();
+  check('timeline and detail tracks are drawn and report values on hover');
   if (shots) {
     await page.mouse.move(0, 0);
     await page.screenshot({ path: join(shots, 'console-desktop.png'), fullPage: true });
@@ -190,7 +253,7 @@ try {
 
   await halt();
   await page.locator('#disconnected').waitFor({ state: 'visible' });
-  assert.ok(await pressed(live, 'seated').isDisabled(), 'labels must be disabled while disconnected');
+  assert.ok(await pressed('seated').isDisabled(), 'labels must be disabled while disconnected');
   assert.match(await page.locator('#connection').innerText(), /Disconnected/);
   if (shots) await page.screenshot({ path: join(shots, 'console-disconnected.png') });
   check('disconnect is obvious and blocks labeling');

@@ -25,7 +25,7 @@ WINDOW_POLICY = {"window_seconds": BUCKET_SECONDS, "min_frames": 5,
 CLOSE_DELAY_SECONDS = 0.5
 STALE_SECONDS = 5.0
 ADJACENT_LIMIT_SECONDS = 10.0
-HISTORY_POINTS = 300  # ten minutes of two-second buckets
+HISTORY_POINTS = 900  # thirty minutes of two-second buckets
 PROFILE_CEILING = 6.0  # log1p(|I + jQ|) stays below this for int8-scale samples
 DIAGNOSTIC = re.compile(
     r"csi_lab: candidates=(\d+) emitted=(\d+) filtered=(\d+) invalid=(\d+) "

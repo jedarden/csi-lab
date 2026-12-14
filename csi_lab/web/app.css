@@ -22,6 +22,7 @@ h1 { font-size: 1.25rem; margin: 14px 0 8px; }
 h2 { font-size: 1.05rem; margin: 0 0 8px; }
 h3 { font-size: 0.95rem; margin: 0; }
 #connection { margin: 0; color: var(--muted); }
+#version { color: var(--muted); font-size: 0.85rem; font-weight: 400; white-space: nowrap; }
 .banner { border: 2px solid var(--critical); background: var(--surface); border-radius: 8px;
           padding: 10px 12px; margin-bottom: 10px; position: sticky; top: 4px; z-index: 5; }
 .panel, .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
@@ -54,10 +55,14 @@ input, select { background: var(--surface); border: 1px solid var(--line); borde
 .tile { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 .tile dt { color: var(--muted); font-size: 0.78rem; margin: 0; }
 .tile dd { margin: 0; font-size: 1.05rem; font-weight: 600; }
-.reporting { border-left: 4px solid var(--operator); padding: 6px 0 6px 10px; margin: 8px 0; }
-.reporting .current { margin: 0 0 6px; font-weight: 600; }
-.reporting .buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.reporting input.note { flex: 1 1 180px; min-width: 0; }
+.room-lanes { border-top: 1px solid var(--line); padding: 10px 0 6px; }
+.room-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.room-head h3 { text-transform: capitalize; }
+.room-lanes .buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.room-lanes input.note { flex: 1 1 180px; min-width: 0; }
+.room-lanes canvas { cursor: crosshair; user-select: none; }
+.hint { margin: 0 0 8px; color: var(--muted); }
+.signal { margin-top: 8px; }
 .confirm-empty { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .algorithm-note { margin: 8px 0 2px; color: var(--muted); }
 .track { margin-top: 6px; }
@@ -77,5 +82,5 @@ dialog label.check { flex-direction: row; gap: 8px; align-items: flex-start; }
 .error { color: var(--critical); }
 #tooltip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); border: 1px solid var(--muted);
            border-radius: 6px; padding: 6px 8px; font-size: 0.8rem; white-space: pre; font-variant-numeric: tabular-nums; }
-body.disconnected main, body.disconnected #drafts { opacity: 0.45; }
+body.disconnected #timeline, body.disconnected main, body.disconnected #drafts { opacity: 0.45; }
 a { color: var(--algorithm); }

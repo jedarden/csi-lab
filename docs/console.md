@@ -57,25 +57,41 @@ git; device serial numbers are private). Each real node is captured by
 retention and transport record; use an exact `/dev/serial/by-id/` entry. Set
 `room` to a name you recognise. Transports are `ssh`, `synthetic` and `replay`.
 
+## Version
+
+The page header shows the console's version (`v0.2.0`), the semver from
+`pyproject.toml`. Quote it when reporting a problem. Page files are read when the
+console starts, so restart it after updating the checkout.
+
 ## Guided use
 
 1. **Start all boards** records every board at once into one session. **Start
    capture** on a card records just that board. Either runs in 300-second segments
    until you stop it or the time limit passes, with a gap of a few seconds between
-   segments. Boards that are not replays are included.
+   segments.
 2. Wait for **Streaming**. A node with no frame for five seconds shows **STALE**
    and drops its current values. Three attempts without frames stop as **Failed**
    with the transport's error.
-3. **Report what is true now** in that node's room: person seated, standing, still
-   or moving; room empty (needs a ticked confirmation that no person or pet is
-   there); or unknown. A new report ends the previous one on that node. **End
-   label** when it stops being true. Reports are not ended for you.
-4. Fix mistakes: **Undo** reverses the latest change, **Correct** edits type or
-   times with a reason, **Void** withdraws a report. All of it stays in the log.
-   After 60 seconds Undo no longer reopens a report, because that would claim all
-   the time since; use Correct.
-5. **Stop all boards** (or **Stop capture** on one card), choose the session,
+3. On the **timeline** each room has its own controls and one row per state:
+   seated, standing, still, moving, empty, unknown. A bar's row says which state
+   it is. Press **what is true now**; room empty needs a ticked confirmation that
+   no person or pet is there. A new report ends the previous one in that room.
+   **End label** when it stops being true. Reports are not ended for you.
+4. **Drag across a past stretch** to report it afterwards, or use **Mark past
+   time…**. It is recorded as marked afterwards, and cannot overlap or replace an
+   existing report. Each board's signal sits under the rows on the same time
+   axis, tinted where something was reported, for up to 30 minutes.
+5. Fix mistakes: **click a bar** to correct or void it (or use the table), or
+   **Undo** the latest change. All of it stays in the log. After 60 seconds Undo
+   no longer reopens a report, because that would claim all the time since; use
+   Correct.
+6. **Stop all boards** (or **Stop capture** on one card), choose the session,
    **Export**. Stopping a capture does not end an open report; press **End label**.
+
+A report covers **every board with the same `room`** in the node configuration:
+each gets its own label, and correcting, voiding, ending or undoing one applies
+to all. Boards with no room name are reported separately. Each card's **Signal
+details** holds that board's full traces.
 
 An earlier statement imported with `--intake` appears as *Waiting for your
 confirmation*. Confirming starts a label at that moment; nothing earlier is

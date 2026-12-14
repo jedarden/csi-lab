@@ -3,6 +3,10 @@
 Every change is one JSON line holding before/after snapshots of the records it
 touched, so correction and undo add history and never rewrite it. Labels are
 what an operator reported; no algorithm output can create, extend or end one.
+
+One report can cover several nodes (the boards in one room). Each node gets its
+own label, the labels share a ``group_id``, and every later operation on one of
+them applies to all of them in a single action.
 """
 
 from __future__ import annotations
@@ -190,6 +194,24 @@ class LabelStore:
             raise LabelError("the label changed since this page loaded it; reload and retry")
         return record
 
+    def _members(self, record):
+        """The active labels made by the same report, the given one included."""
+        group = record.get("group_id")
+        if not group:
+            return [record]
+        return [r for r in self.labels.values() if r.get("group_id") == group and r["status"] == "active"]
+
+    def _closing_open(self, nodes, now):
+        """End whatever is open on these nodes, taking any grouped partner with it."""
+        ending = {}
+        for node in nodes:
+            current = self.open_label(node)
+            if current:
+                for member in self._members(current):
+                    if member["end_at"] is None:
+                        ending[member["label_id"]] = member
+        return [change for member in ending.values() for change in self._closing(member, now)]
+
     # Operator actions ----------------------------------------------------
     def _new_label(self, node, presence, posture, confirmed, note, kind, session_id,
                    client_time, now, draft_id=None):
@@ -203,25 +225,64 @@ class LabelStore:
                 "session_id_at_start": session_id, "created_at": iso(now), "updated_at": iso(now),
                 "synthetic": False}
 
-    def start(self, node, presence, posture=None, *, confirmed_empty=False, note="",
-              session_id=None, client_time=None, synthetic=False):
-        """Begin an interval now, ending any open interval on the same node."""
+    def start(self, nodes, presence, posture=None, *, confirmed_empty=False, note="",
+              session_id=None, client_time=None, synthetic=False, room=None):
+        """Begin an interval now, ending any open interval on the same nodes.
+
+        ``nodes`` is one node name or all the names one report covers; the label
+        of the first is returned.
+        """
+        nodes = [nodes] if isinstance(nodes, str) else list(nodes)
         posture, confirmed = _claim(presence, posture, confirmed_empty)
         note = _text(note, "note")
         client_time = _text(client_time, "client_time", 40) or None
         with self.lock:
             now = self.clock()
-            current = self.open_label(node)
-            if (current and (current["presence"], current["posture"]) == (presence, posture)
-                    and note in ("", current["note"])):
-                return dict(current)  # Repeated click: same ongoing report.
-            changes = self._closing(current, now)
-            record = self._new_label(node, presence, posture, confirmed, note, "operator_live",
-                                     session_id, client_time, now)
-            record["synthetic"] = bool(synthetic)
-            changes.append(self._change("labels", record["label_id"], None, record))
+            current = [self.open_label(node) for node in nodes]
+            if (all(c and (c["presence"], c["posture"]) == (presence, posture)
+                    and note in ("", c["note"]) for c in current)
+                    and len({c.get("group_id") or c["label_id"] for c in current}) == 1):
+                return dict(current[0])  # Repeated click: same ongoing report.
+            changes = self._closing_open(nodes, now)
+            group = "grp-" + uuid.uuid4().hex[:12]
+            records = []
+            for node in nodes:
+                record = self._new_label(node, presence, posture, confirmed, note, "operator_live",
+                                         session_id, client_time, now)
+                record.update(synthetic=bool(synthetic), group_id=group, room=room)
+                changes.append(self._change("labels", record["label_id"], None, record))
+                records.append(record)
             self._commit("start", changes)
-            return dict(record)
+            return dict(records[0])
+
+    def add(self, nodes, presence, posture=None, *, start_at, end_at, confirmed_empty=False,
+            note="", session_id=None, client_time=None, synthetic=False, room=None):
+        """Record an interval the operator reports afterwards. It never replaces another."""
+        nodes = [nodes] if isinstance(nodes, str) else list(nodes)
+        posture, confirmed = _claim(presence, posture, confirmed_empty)
+        note = _text(note, "note")
+        client_time = _text(client_time, "client_time", 40) or None
+        start, end = parse_time(start_at), parse_time(end_at)
+        if end <= start:
+            raise LabelError("end must be after start")
+        with self.lock:
+            now = self.clock()
+            if (end - now).total_seconds() > FUTURE_TOLERANCE_SECONDS:
+                raise LabelError("label times cannot be in the future")
+            group = "grp-" + uuid.uuid4().hex[:12]
+            changes, records = [], []
+            for node in nodes:
+                record = self._new_label(node, presence, posture, confirmed, note,
+                                         "operator_retrospective", session_id, client_time, now)
+                record.update(start_at=iso(start), end_at=iso(end), synthetic=bool(synthetic),
+                              group_id=group, room=room)
+                if self._overlap(record):
+                    raise LabelError(f"part of that time already has a report on {node}; "
+                                     "correct or void that one first")
+                changes.append(self._change("labels", record["label_id"], None, record))
+                records.append(record)
+            self._commit("add", changes)
+            return dict(records[0])
 
     def _closing(self, current, now):
         if current is None:
@@ -235,7 +296,9 @@ class LabelStore:
             record = self._existing(label_id)
             if record["end_at"] is not None:
                 raise LabelError("that label already ended; use correct to change its time")
-            self._commit("end", self._closing(record, self.clock()))
+            now = self.clock()
+            self._commit("end", [change for member in self._members(record) if member["end_at"] is None
+                                 for change in self._closing(member, now)])
             return dict(self.labels[label_id])
 
     def correct(self, label_id, revision, changes, reason):
@@ -246,51 +309,58 @@ class LabelStore:
         if type(revision) is not int:
             raise LabelError("correction needs the label revision it was based on")
         with self.lock:
-            before = self._existing(label_id, revision)
+            target = self._existing(label_id, revision)
             now = self.clock()
-            after = dict(before)
-            presence = changes.get("presence", before["presence"])
-            same_presence = presence == before["presence"]
-            posture = changes.get("posture", before["posture"] if same_presence else None)
-            confirmed = changes.get("confirmed_empty",
-                                    before["confirmed_empty"] if same_presence else False)
-            after["presence"] = presence
-            after["posture"], after["confirmed_empty"] = _claim(presence, posture, confirmed)
-            if "note" in changes:
-                after["note"] = _text(changes["note"], "note")
-            corrected_times = False
-            for field in ("start_at", "end_at"):
-                if field not in changes:
-                    continue
-                if field == "end_at" and changes[field] is None:
-                    if before["end_at"] is not None:
-                        raise LabelError("an ended label cannot be reopened; start a new one")
-                    continue
-                moment = parse_time(changes[field])
-                if (moment - now).total_seconds() > FUTURE_TOLERANCE_SECONDS:
-                    raise LabelError("label times cannot be in the future")
-                if before[field] is None or abs((moment - parse_time(before[field])).total_seconds()) >= 0.001:
-                    after[field] = iso(moment)
-                    corrected_times = True
-            if after["end_at"] and parse_time(after["end_at"]) <= parse_time(after["start_at"]):
-                raise LabelError("end must be after start")
-            other = self._overlap(after)
-            if other:
-                raise LabelError(f"that interval overlaps label {other['label_id']} on {after['node']}")
-            if corrected_times:
-                after["provenance"] = {**after["provenance"], "times_corrected": True}
-            after.update(revision=before["revision"] + 1, updated_at=iso(now))
-            self._commit("correct", [self._change("labels", label_id, before, after)], reason=reason)
-            return dict(after)
+            corrected = [(before, self._corrected(before, changes, now)) for before in self._members(target)]
+            self._commit("correct", [self._change("labels", before["label_id"], before, after)
+                                     for before, after in corrected], reason=reason)
+            return dict(self.labels[label_id])
+
+    def _corrected(self, before, changes, now):
+        after = dict(before)
+        presence = changes.get("presence", before["presence"])
+        same_presence = presence == before["presence"]
+        posture = changes.get("posture", before["posture"] if same_presence else None)
+        confirmed = changes.get("confirmed_empty",
+                                before["confirmed_empty"] if same_presence else False)
+        after["presence"] = presence
+        after["posture"], after["confirmed_empty"] = _claim(presence, posture, confirmed)
+        if "note" in changes:
+            after["note"] = _text(changes["note"], "note")
+        corrected_times = False
+        for field in ("start_at", "end_at"):
+            if field not in changes:
+                continue
+            if field == "end_at" and changes[field] is None:
+                if before["end_at"] is not None:
+                    raise LabelError("an ended label cannot be reopened; start a new one")
+                continue
+            moment = parse_time(changes[field])
+            if (moment - now).total_seconds() > FUTURE_TOLERANCE_SECONDS:
+                raise LabelError("label times cannot be in the future")
+            if before[field] is None or abs((moment - parse_time(before[field])).total_seconds()) >= 0.001:
+                after[field] = iso(moment)
+                corrected_times = True
+        if after["end_at"] and parse_time(after["end_at"]) <= parse_time(after["start_at"]):
+            raise LabelError("end must be after start")
+        other = self._overlap(after)
+        if other:
+            raise LabelError(f"that interval overlaps label {other['label_id']} on {after['node']}")
+        if corrected_times:
+            after["provenance"] = {**after["provenance"], "times_corrected": True}
+        after.update(revision=before["revision"] + 1, updated_at=iso(now))
+        return after
 
     def void(self, label_id, reason):
         reason = _text(reason, "reason", required=True)
         with self.lock:
-            before = self._existing(label_id)
-            after = {**before, "status": "void", "revision": before["revision"] + 1,
-                     "updated_at": iso(self.clock())}
-            self._commit("void", [self._change("labels", label_id, before, after)], reason=reason)
-            return dict(after)
+            target = self._existing(label_id)
+            now = iso(self.clock())
+            self._commit("void", [self._change("labels", before["label_id"], before,
+                                               {**before, "status": "void", "updated_at": now,
+                                                "revision": before["revision"] + 1})
+                                  for before in self._members(target)], reason=reason)
+            return dict(self.labels[label_id])
 
     def _undoable(self):
         for action in reversed(self.actions):
@@ -356,7 +426,8 @@ class LabelStore:
             self._commit("import_draft", [self._change("drafts", identifier, None, record)])
             return dict(record)
 
-    def confirm_draft(self, draft_id, *, still_true, session_id=None, client_time=None, synthetic=False):
+    def confirm_draft(self, draft_id, *, still_true, session_id=None, client_time=None, synthetic=False,
+                      nodes=None, room=None):
         """The operator says the statement holds now; the interval starts now."""
         if still_true is not True:
             raise LabelError("confirm that the statement is still true right now")
@@ -369,15 +440,21 @@ class LabelStore:
                 raise LabelError("an imported statement cannot confirm an empty room; use the empty button")
             posture, confirmed = _claim(draft["presence"], draft["posture"], False)
             now = self.clock()
-            changes = self._closing(self.open_label(draft["node"]), now)
-            note = "closest to this node (user-reported)" if draft.get("relation") else ""
-            record = self._new_label(draft["node"], draft["presence"], posture, confirmed, note,
-                                     "operator_confirmed_statement", session_id, client_time, now, draft_id)
-            record["synthetic"] = bool(synthetic)
-            changes.append(self._change("labels", record["label_id"], None, record))
+            nodes = list(nodes or [draft["node"]])
+            changes = self._closing_open(nodes, now)
+            group = "grp-" + uuid.uuid4().hex[:12]
+            records = []
+            for node in nodes:
+                near = "closest to this node (user-reported)" if draft.get("relation") else ""
+                record = self._new_label(node, draft["presence"], posture, confirmed,
+                                         near if node == draft["node"] else "",
+                                         "operator_confirmed_statement", session_id, client_time, now, draft_id)
+                record.update(synthetic=bool(synthetic), group_id=group, room=room)
+                changes.append(self._change("labels", record["label_id"], None, record))
+                records.append(record)
             changes.append(self._change("drafts", draft_id, draft, {**draft, "status": "confirmed"}))
             self._commit("confirm_draft", changes)
-            return dict(record)
+            return dict(next(r for r in records if r["node"] == draft["node"]))
 
     def dismiss_draft(self, draft_id):
         with self.lock:

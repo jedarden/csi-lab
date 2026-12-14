@@ -10,9 +10,11 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import unittest
 from unittest.mock import patch
 
+import csi_lab
 from csi_lab import capture_control, console
 from csi_lab.capture_control import Controller, NodeConfig
 from csi_lab.export import export_session
@@ -254,6 +256,14 @@ class ShutdownTests(unittest.TestCase):
                     process.kill()
                     process.wait()
                     process.stdout.close()
+
+
+class VersionTests(unittest.TestCase):
+    def test_the_package_and_project_versions_agree_and_are_semantic(self):
+        project = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        declared = tomllib.loads(project.read_text(encoding="utf-8"))["project"]["version"]
+        self.assertEqual(csi_lab.__version__, declared)
+        self.assertRegex(declared, r"^\d+\.\d+\.\d+$")
 
 
 class HTTPTests(unittest.TestCase):
