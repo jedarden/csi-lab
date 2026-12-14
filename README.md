@@ -39,9 +39,9 @@ Raw logs, normalized frames, metadata, and summaries belong in ignored `data/`.
   when the firmware flags `first_word_invalid`; raw data stays intact.
 - Train and evaluate across separate recording sessions. A split of neighboring
   frames from one recording is not evidence that class or position estimates generalize.
-- Add receivers in different positions when the first link is repeatable. USB-over-LAN
-  preserves bench's ability to flash and recover remote boards; it does not itself add
-  RF measurements or synchronize the radios.
+- Add receivers in different positions when the first link is repeatable. Existing
+  USB hosts can flash and capture their boards over SSH. USB-over-LAN is an optional
+  device-access alternative; neither transport synchronizes the radios.
 - Guide users through deployment, node enrollment, placement/calibration, and health
   checks. Display uncertain, missing, or stale estimates clearly rather than drawing
   an apparently precise occupant when the measurements cannot support one.

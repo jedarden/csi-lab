@@ -7,8 +7,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "sdkconfig.h"
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
+#elif CONFIG_ESP_CONSOLE_UART_DEFAULT || CONFIG_ESP_CONSOLE_UART_CUSTOM
+#include "driver/uart.h"
+#include "driver/uart_vfs.h"
+#else
+#error "CSI Lab requires a UART or USB Serial/JTAG primary console"
+#endif
 #include "esp_err.h"
 #include "esp_event.h"
 #include "esp_log.h"
@@ -18,7 +26,44 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "sdkconfig.h"
+
+#define CONSOLE_TX_BYTES 8192
+#define CONSOLE_RX_BYTES 256
+
+/* Select by the configured primary console, not the chip: an S3 may use UART.
+ * SDK startup has already selected the console pins. Keep that routing. */
+static uint32_t setup_console(void)
+{
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    usb_serial_jtag_driver_config_t usb = {
+        .tx_buffer_size = CONSOLE_TX_BYTES,
+        .rx_buffer_size = CONSOLE_RX_BYTES,
+    };
+    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb));
+    usb_serial_jtag_vfs_set_tx_line_endings(ESP_LINE_ENDINGS_LF);
+    usb_serial_jtag_vfs_use_driver();
+    return 0; /* Native USB has no physical UART baud rate. */
+#else
+    const uart_port_t port = CONFIG_ESP_CONSOLE_UART_NUM;
+    const uart_config_t uart = {
+        .baud_rate = CONFIG_ESP_CONSOLE_UART_BAUDRATE,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_DEFAULT,
+    };
+    ESP_ERROR_CHECK(uart_driver_install(port, CONSOLE_RX_BYTES,
+                                       CONSOLE_TX_BYTES, 0, NULL, 0));
+    ESP_ERROR_CHECK(uart_param_config(port, &uart));
+    ESP_ERROR_CHECK(uart_vfs_dev_port_set_tx_line_endings(port, ESP_LINE_ENDINGS_LF)
+                    == 0 ? ESP_OK : ESP_FAIL);
+    uart_vfs_dev_use_driver(port);
+    uint32_t actual_baud = 0;
+    ESP_ERROR_CHECK(uart_get_baudrate(port, &actual_baud));
+    return actual_baud;
+#endif
+}
 
 static const char *TAG = "csi_lab";
 static const char *HEADER =
@@ -174,17 +219,11 @@ static void export_records(void *ctx)
 
 void app_main(void)
 {
-    /* Switch stdout/stderr from the default busy-waiting USB VFS path to the
+    /* Switch stdout/stderr from the default busy-waiting console VFS path to the
      * SDK interrupt-driven driver before starting tasks that write to it.
      * Output tasks may block on host backpressure; the Wi-Fi callback
      * still uses a bounded record queue and a zero-wait send. */
-    usb_serial_jtag_driver_config_t usb = {
-        .tx_buffer_size = 8192,
-        .rx_buffer_size = 256,
-    };
-    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb));
-    usb_serial_jtag_vfs_set_tx_line_endings(ESP_LINE_ENDINGS_LF);
-    usb_serial_jtag_vfs_use_driver();
+    const uint32_t console_baud = setup_console();
 
     if (!parse_source()) {
         ESP_LOGE(TAG, "Invalid source MAC; radio remains uninitialized");
@@ -225,9 +264,17 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_set_csi_config(&csi));
     ESP_ERROR_CHECK(esp_wifi_set_csi(true));
     ESP_ERROR_CHECK(esp_wifi_set_promiscuous(true));
-    ESP_LOGI(TAG, "original acquisition v0.1.1 channel=%d source_filter=%s max_bytes=%d queue=%d usb_tx=%u usb_rx=%u",
+    ESP_LOGI(TAG, "original acquisition v0.1.2 target=%s console=%s uart=%d baud=%" PRIu32
+             " channel=%d source_filter=%s max_bytes=%d queue=%d tx=%u rx=%u",
+             CONFIG_IDF_TARGET,
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+             "usb-serial-jtag", -1,
+#else
+             "uart", CONFIG_ESP_CONSOLE_UART_NUM,
+#endif
+             console_baud,
              CONFIG_CSI_LAB_CHANNEL, filter_source ? "enabled" : "accept-all",
              CONFIG_CSI_LAB_MAX_BYTES, CONFIG_CSI_LAB_QUEUE_DEPTH,
-             (unsigned)usb.tx_buffer_size, (unsigned)usb.rx_buffer_size);
+             (unsigned)CONSOLE_TX_BYTES, (unsigned)CONSOLE_RX_BYTES);
     /* No connect, active scan, AP mode, transmission or sensing model. */
 }

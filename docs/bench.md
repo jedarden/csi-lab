@@ -10,7 +10,7 @@ ROM queries and a complete flash read on 2026-12-14 UTC:
 | USB device | One Espressif native USB JTAG/serial device, VID:PID `303a:1001` |
 | Serial interface | `/dev/ttyACM1` at inspection; prefer `/dev/serial/by-id/` |
 | Exact ESP32 variant | ESP32-S3 QFN56 revision v0.2; embedded 4 MB flash and 2 MB PSRAM |
-| Current firmware / CSI output | Existing flash backed up; application behavior and CSI output untested |
+| Current firmware / CSI output | Original source-filtered v0.1.1 acquisition; measured trial results below |
 | Existing Spaxel mothership | Inactive; its desired-state configuration deliberately pauses it |
 | Python / esptool | Available on bench |
 | Python serial package | Not installed in bench's default Python |
@@ -21,8 +21,9 @@ ROM queries and a complete flash read on 2026-12-14 UTC:
 Module files establish kernel support, not a functioning remote USB connection.
 The original inventory opened no serial ports. The later ROM identification/readback
 used bounded esptool queries and reversible resets after a root-level port-ownership
-check found no holders. No replacement firmware or eFuse was written, no USB/IP was
-attached, and the operator-paused service remained inactive. Do not infer CSI readiness
+check found no holders. That identification/readback step wrote no replacement
+firmware or eFuse. Later original-firmware provisioning is described below. No USB/IP
+was attached, and the operator-paused service remained inactive. Do not infer CSI readiness
 from USB enumeration or chip identification alone.
 
 ## Verified recovery preparation
@@ -55,8 +56,9 @@ and installed/loaded modules; it never opens serial ports. The output stays loca
    queue formatting outside the Wi-Fi task. Pin the standard SDK and record its
    version, application source revision, configuration, and built firmware hash.
    Do not copy vendor example applications or another repository's firmware.
-3. Configure the AP/credentials privately in the firmware build environment. Do not
-   commit generated sdkconfig, passwords, board backups, or real serial logs here.
+3. Select the receive channel and optional source filter privately. The current
+   passive firmware needs no AP credentials or association. Do not commit generated
+   sdkconfig, source identities, passwords, board backups, or real serial logs here.
 4. Once firmware is provisioned, capture on bench with the optional serial extra,
    or import an existing ESP-CSI text log. See [capture](capture.md).
 5. Confirm nonzero valid frames and stable source/channel/PHY grouping. The quality

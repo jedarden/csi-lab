@@ -22,7 +22,7 @@ config CSI_LAB_QUEUE_DEPTH
     default 32
     help
         Bound transient receive bursts while the lower-priority exporter drains
-        USB output. A larger queue cannot fix sustained host backpressure.
+        console output. A larger queue cannot fix sustained host backpressure.
 
 config CSI_LAB_MAX_BYTES
     int "Maximum CSI bytes per record"

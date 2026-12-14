@@ -1,4 +1,4 @@
-# Original ESP32-S3 CSI acquisition
+# Original ESP32 / ESP32-S3 CSI acquisition
 
 This is original CSI Lab application code using Espressif's standard ESP-IDF
 v5.4.4 SDK. It receives on a fixed channel, queues complete raw CSI records,
@@ -8,13 +8,36 @@ evidence of real CSI reception. The first v0.1.0 hardware trial received real
 CSI but showed transport queue drops. The v0.1.1 repeat also received real CSI
 and retained drops; a throughput improvement has not been established.
 
-## Target and receive behavior
+## Targets and receive behavior
 
-The target is ESP32-S3 with a 4 MB flash. The console uses the native USB
-Serial/JTAG interface, not USB OTG/TinyUSB or an external UART bridge. Select
-the unique Espressif `/dev/serial/by-id/` device at capture time; a saved
-`ttyACM` number may change. Use host serial setting 115200; native USB does
-not have the physical UART throughput implied by that baud setting.
+Version 0.1.2 supports the measured 4 MB boards with explicit console profiles:
+
+| Profile | Measured boards | Console | Host capture setting |
+| --- | --- | --- | --- |
+| `config/esp32s3-usb.defaults` | bench and Lenovo: ESP32-S3 QFN56 rev 0.2, 2 MB PSRAM | native USB Serial/JTAG | 115200 (USB line-coding hint) |
+| `config/esp32-uart.defaults` | Minisforum and Pi: ESP32-D0WDQ6-V3 rev 3.0, CP210x bridge | UART0, TX GPIO1 / RX GPIO3 | 460800 baud, 8N1, no flow control |
+
+Both use the same original acquisition/CSV implementation and fixed 4 MB flash
+configuration. PSRAM is not enabled or required. Common settings remain in
+`sdkconfig.defaults`; a target/console overlay must be selected explicitly for
+each fresh build. The C driver selection follows the SDK **primary console**
+configuration, so a future S3 UART build follows the UART path too. USB CDC,
+console-none and other unsupported primary console choices fail compilation.
+CMake admits the USB driver dependency only for the S3 target because IDF
+expands component requirements before console Kconfig is available. The UART
+dependency works for both targets; classic ESP32 has no USB Serial/JTAG
+peripheral. The ESP32 overlay uses the SDK custom-UART selection with its
+normal UART0 pins, because the default-UART choice fixes the SDK baud at
+115200 and ignores a different baud default.
+
+Select the unique `/dev/serial/by-id/` device at capture time; saved `ttyACM`
+or `ttyUSB` numbers may change. Native USB does not have the physical UART
+throughput implied by its host baud setting. UART has a real bandwidth ceiling:
+460800 8N1 permits at most 46080 payload bytes/s before other overhead. A CP2104
+bridge does not make sustained overload lossless. The startup log identifies
+target, primary console, UART port, actual configured UART baud (zero for
+native USB), and TX/RX ring sizes. ROM/boot output may precede application
+output and use its own baud behavior.
 
 The station radio starts without association, scanning, SSID, or credentials.
 Promiscuous reception admits management and data frames on the configured
@@ -33,7 +56,16 @@ Channels, traffic volume, packet modulation, and SDK/hardware behavior can
 prevent usable CSI. Zero frames is a failed acquisition check, not an empty-room
 observation. This app does not generate traffic to repair that condition.
 
-## USB transport hypothesis and measurement
+## Console transport and previous measurements
+
+Version 0.1.2 retains the USB path and adds the standard interrupt-driven UART
+driver/VFS path. Both use an 8192-byte TX ring and 256-byte RX ring; the UART
+profile uses SDK-selected console pins and explicit 8N1/no-flow-control
+configuration. Driver-backed stdio remains blocking, and application TX line
+endings remain LF. Host serial/kernel settings are not changed by the build.
+Neither profile changes the callback, CSV formatter, queue/drop counters or
+raw CSI values. No v0.1.2 hardware reception or throughput result is claimed.
+
 
 The v0.1.0 trial imported 2202 real CSI frames in 30 seconds with zero malformed
 rows, but its observed 20-second diagnostic interval had 1739 new candidates,
@@ -124,7 +156,7 @@ The 32-bit record ID counts all callbacks, including rejected/dropped records,
 so gaps require diagnostics rather than assuming RF packet loss alone. IDs and
 driver timestamps wrap and reset on reboot; neither is a globally synchronized
 packet ID. Periodic diagnostics are snapshots, not a transactional accounting
-identity. USB output can stall or lose data; bounded queue drops remain visible
+identity. Console output can stall or lose data; bounded queue drops remain visible
 when diagnostics resume. There is no acknowledgement/retransmission protocol.
 
 ## Reproducible build without flashing
@@ -145,42 +177,75 @@ the result with the invoking host user's ownership rather than using a writable
 host bind mount. The named stopped container is removed after export.
 
 ```bash
-mkdir -p /home/coding/scratch/csi-lab-firmware-build-v0.1.1/home
-docker run --name csi-lab-firmware-build --network none \
+set -e
+# Run one profile at a time on codinghome. Neither command flashes.
+profile=esp32s3-usb
+chip=esp32s3
+# For classic ESP32 instead: profile=esp32-uart; chip=esp32
+out="/home/coding/scratch/csi-lab-firmware-build-v0.1.2-$chip"
+container="csi-lab-firmware-v012-$chip"
+mkdir -p "$out"
+docker run --name "$container" --network none \
   --cpus 4 --memory 6g --pids-limit 512 \
   --user "$(id -u):$(id -g)" \
   -e HOME=/tmp/csi-lab-firmware-build/home \
   -e IDF_CCACHE_ENABLE=0 -e IDF_COMPONENT_MANAGER=0 \
+  -e CSI_BUILD_TARGET="$chip" -e CSI_BUILD_PROFILE="$profile" \
   -v /home/coding/csi-lab/firmware:/project:ro \
   -w /project \
   espressif/idf@sha256:9ce51d4ace496845678065dc86f8e55fb9c25fc9f01f45597042afa7ed546926 \
   bash -c 'set -e
-    mkdir -p /tmp/csi-lab-firmware-build/home
-    idf.py -B /tmp/csi-lab-firmware-build/build -D IDF_TARGET=esp32s3 \
+    mkdir -p "$HOME"
+    idf.py --version
+    xtensa-esp-elf-gcc --version
+    git -C /opt/esp/idf rev-parse HEAD
+    idf.py -B /tmp/csi-lab-firmware-build/build -D IDF_TARGET="$CSI_BUILD_TARGET" \
       -D SDKCONFIG=/tmp/csi-lab-firmware-build/sdkconfig \
-      -D SDKCONFIG_DEFAULTS=/project/sdkconfig.defaults build' \
-  > /home/coding/scratch/csi-lab-firmware-build-v0.1.1/build.log 2>&1
-docker cp csi-lab-firmware-build:/tmp/csi-lab-firmware-build/. \
-  /home/coding/scratch/csi-lab-firmware-build-v0.1.1/
-docker rm csi-lab-firmware-build
+      -D "SDKCONFIG_DEFAULTS=/project/sdkconfig.defaults;/project/config/$CSI_BUILD_PROFILE.defaults" \
+      reconfigure
+    cmake --build /tmp/csi-lab-firmware-build/build -- -j4' \
+  > "$out/build.log" 2>&1
+# Check docker run's exit status before accepting build evidence.
+docker cp "$container":/tmp/csi-lab-firmware-build/. "$out/"
+docker rm "$container"
 ```
 
 For a different channel/source, create an untracked defaults overlay in scratch
 and mount it read-only at `/session.defaults`, then pass
-`-D SDKCONFIG_DEFAULTS='/project/sdkconfig.defaults;/session.defaults'`
+`-D SDKCONFIG_DEFAULTS='/project/sdkconfig.defaults;/project/config/esp32s3-usb.defaults;/session.defaults'`
+(or the ESP32 UART profile)
 on the first configure into a fresh build/config path. Existing sdkconfig values
 take precedence over defaults. Keep real source MACs in private session metadata,
 not committed defaults. Record the generated sdkconfig hash for each build.
 
 Host output paths:
 
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/sdkconfig`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/csi_lab_acquire.bin`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/csi_lab_acquire.elf`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/bootloader/bootloader.bin`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/partition_table/partition-table.bin`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/flasher_args.json`
-- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build.log`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/sdkconfig`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/csi_lab_acquire.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/csi_lab_acquire.elf`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/bootloader/bootloader.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/partition_table/partition-table.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build/flasher_args.json`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/build.log`
+
+The 2026-12-14 v0.1.2 builds use DIO / 4 MB flash. Generated image offsets
+must be read from that target's `build/flasher_args.json`:
+
+| Target | Bootloader | Partition table | Application | Flash frequency |
+| --- | --- | --- | --- | --- |
+| ESP32 | `0x1000` | `0x8000` | `0x10000` | 40 MHz |
+| ESP32-S3 | `0x0` | `0x8000` | `0x10000` | 80 MHz |
+
+Each target scratch directory contains `manifest.json`: schema/config version,
+SDK image digest/commit, final source SHA-256 values, effective console settings,
+generated sdkconfig SHA-256, three image offsets/sizes/hashes, and actual build
+logs/status. The ESP32 initial default-console build compiled at 115200 because
+of the SDK choice constraint; it is retained under the separate
+`csi-lab-firmware-build-v0.1.2-esp32-initial-115200` directory and is not the
+460800 artifact. The first S3 dependency-discovery failure is retained as
+`build-initial-dependency-failure.log`; final evidence names successful logs.
+Builds and synthetic serialization checks do not establish acquisition quality,
+and do not resolve the prior queue drops, joined malformed row or PHY NVS log.
 
 Review generated flash offsets/configuration and preserve the private full-flash
 recovery backup before a separately authorized hardware provisioning step.
@@ -194,10 +259,11 @@ The SDK remains a standard dependency rather than vendored application code.
 - [ESP-IDF v5.4.4 ESP32-S3 Wi-Fi APIs](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32s3/api-reference/network/esp_wifi.html): initialization, station mode, channel/bandwidth, promiscuous filters, CSI registration/configuration/enabling, receive types.
 - [ESP32-S3 CSI driver documentation](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32s3/api-guides/wifi.html#wi-fi-channel-state-information): callback lifetime, task/queue guidance, byte order, lengths and invalid word.
 - [Native USB Serial/JTAG console](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32s3/api-guides/usb-serial-jtag-console.html): console selection and buffering/sleep limitations.
+- [ESP-IDF v5.4.4 UART APIs](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32/api-reference/peripherals/uart.html) and pinned SDK public headers `components/esp_driver_uart/include/driver/uart.h` / `uart_vfs.h`: driver install, ring limits, 8N1 configuration, baud readback, LF endings and driver-backed blocking VFS.
 - SDK v5.4.4 API headers `components/esp_driver_usb_serial_jtag/include/driver/usb_serial_jtag.h` and `usb_serial_jtag_vfs.h`: driver buffer configuration, installation, line endings and driver-backed blocking VFS. Inspected in the pinned standard SDK image; no application examples inspected.
 
 Build evidence and artifact hashes belong with the outcome/session record.
-The SDK build succeeded on 2026-12-14 using ESP-IDF commit
+The v0.1.2 SDK builds succeeded on 2026-12-14 using ESP-IDF commit
 `296b6eab9445fd720e71aecab961e2d3fbca9944` and GCC 14.2.0
 (`esp-14.2.0_20260121`). To check the serial contract without an SDK or board:
 
@@ -210,7 +276,7 @@ record and formatter, substitutes a host metadata container, compiles with
 warnings as errors, and feeds the actual emitted synthetic CSV to `CSIParser`.
 It checks every metadata column, full signed byte values at the maximum payload,
 a short record, invalid-word handling and Imaginary/Real order. Use
-`--output-dir /home/coding/scratch/csi-lab-firmware-build-v0.1.1/protocol-test` to retain
+`--output-dir /home/coding/scratch/csi-lab-firmware-build-v0.1.2-<chip>/protocol-test` to retain
 the synthetic harness/output. The separate SDK build verifies real field types;
 this host check does not test the callback, queue, USB driver or radio.
 
