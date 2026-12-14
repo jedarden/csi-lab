@@ -17,14 +17,20 @@ artifacts in ignored `data/`, with verification evidence on the owning bead.
   host ingest timestamps and counter gaps do not establish synchronization or RF loss.
 - Begin with amplitude-based features and complete-session evaluation splits.
   Neighboring windows from one recording must remain in one split. No presence,
-  orientation, identity, or pose capability is established by current synthetic tests.
-- Inspect and reuse Espressif ESP-CSI and Spaxel before creating firmware or
-  localization machinery. Spaxel binary import needs an explicit adapter.
+  person/pet classification or 3D position capability is established by synthetic tests.
+- The product objective is detection, person/large-pet classification, and 3D
+  position relative to calibrated nodes. Individual identity is excluded by the
+  user's explicit scope choice.
+- Follow the [originality requirements](originality.md): design the application and
+  experiments here; vendor API references and standard SDKs do not supply copied
+  application firmware, inference code, UI, datasets, or performance claims.
+- CSI is a mixed channel response, not five-inch spatial pixels. Independent
+  vertical ground truth is required; class-based height guesses do not establish 3D.
 - Keep real captures, participant labels, board backups, credentials, and machine
   inventories local. Commit only synthetic fixtures and non-sensitive documentation.
-- Opening serial can reset hardware. Inventory did not authorize flashing, USB/IP
-  attachment, or restarting paused bench services. Managed bench changes use
-  `declarative-config` and its NixOS/GitOps flow.
+- Opening serial can reset hardware. Check device ownership and preserve private
+  recovery artifacts before replacing firmware. Keep operator-paused services
+  paused. Managed bench changes use `declarative-config` and its NixOS/GitOps flow.
 - USB-over-LAN supports device access and recovery. Receiver placement supplies RF
   diversity; multiple ordinary ESP32s are not a phase-coherent antenna array.
 

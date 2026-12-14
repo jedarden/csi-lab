@@ -1,80 +1,68 @@
-# Experiment protocol
+# Person and large-pet 3D experiment protocol
 
-## What is being tested
-
-CSI describes the combined radio channel, including direct paths and multipath.
-This does not isolate a person's reflection like a camera pixel. The first question
-is whether repeatable orientation information survives changes between sessions.
-Identity means recognizing enrolled volunteers; detecting a person is a separate task.
-
-No physical sensing capability has been established by this project's synthetic tests.
+The product target is detection, person-versus-large-pet classification, and 3D
+location relative to calibrated nodes. Individual identity and orientation are not
+release requirements. The [application plan](plan/plan.md) defines draft performance
+and usability targets; the [original research protocol](research/feasibility.md)
+records our hypotheses, controls, and no-go decisions.
 
 ## Record enough context
 
-Each recording needs a unique session ID, pseudonymous participant ID where relevant,
-activity/orientation label, firmware/source revision, and node identity. Keep a local
-session note with node positions/heights/antenna directions, measured floor marks,
-AP position/channel/bandwidth, expected packet rate, furniture changes, and other
-motion. Do not use identifying participant names in file paths or commits.
+Each recording needs a unique session ID, pseudonymous subject/pet token where
+relevant, occupied/empty and class labels, independently measured position, a
+consistent physical track-point definition, and label uncertainty. Record node
+antenna coordinates/heights/orientations, radio configuration, firmware/SDK/source
+hashes, source packet rate, room conditions and changes, timestamp alignment/error,
+and the train/validation/test assignment. Keep real data in ignored local storage.
 
-Record one labeled condition per capture directory. Face labels are relative to a
-fixed room coordinate system: north/east/south/west, not relative to the moving person.
-For multiple receivers, save one capture per receiver and share a session ID and
-label. Device clocks are independent; host arrival times do not make coherent RF
-measurements or prove simultaneous frame alignment.
+Use one declared coordinate frame in meters and record transforms to each node.
+Each receiver has its own boot ID and clock. Host arrival times do not establish
+phase coherence or simultaneous RF alignment. Five-inch radio wavelength does not
+supply five-inch body voxels. Ground truth must come from an independent physical
+reference, not the CSI model, class label, or a chosen display height.
 
 ## Pilot sequence
 
-1. **Capture health.** Collect an empty-room baseline and a walking recording.
-   Inspect valid/rejected counts, counter gaps, device timing, and source groups.
-   Fix unexpected channel/PHY changes and invalid payloads before fitting a model.
-2. **Motion.** Repeat empty/walking blocks across at least five separately started
-   sessions. Keep device placement fixed. Fit thresholds on training sessions and
-   report false-positive/false-negative rates on held-out sessions.
-3. **Orientation at one position.** One person stands on a marked location facing
-   four directions for 30 seconds each, in randomized order. Mark transition periods
-   outside the captures. Repeat across at least five sessions, including a different
-   day. Separately test walking direction if that is of interest; it is a different
-   target from stationary facing direction.
-4. **Orientation across positions.** Repeat at several marked positions. Test on a
-   held-out location to establish whether a model learned orientation or a location
-   fingerprint. Add different participants only after the single-person pilot.
-5. **Enrolled identity.** Collect repeated, labeled walks from several volunteers
-   over different days, with unknown-person trials. Report confusion matrices,
-   false accept/reject rates, and the unknown rejection rule. This is pending later
-   implementation; current tools provide ingestion and quality reports only.
+1. **Acquisition.** Establish the board, preserve recovery artifacts, build original
+   firmware, and capture a controlled source. Examine raw retention, malformed rows,
+   channel/PHY groups, sequence gaps and device timing before model fitting.
+2. **Presence.** Repeat empty-room and occupied blocks, including still occupants
+   and ordinary object-motion controls, across independently started sessions.
+   Report unknown availability as well as false positives and misses.
+3. **Spatial information.** Compare same-x/y, different-z positions with independent
+   truth, and independent x/y changes at similar z. Use multiple measured receiver
+   locations/heights. Compare fixed-height and class-height controls; neither can
+   count as an RF measurement of height. Hold out sessions and marked positions.
+4. **Classification.** Record different people and declared large-pet types/sizes.
+   Include crouching/sitting people and naturally overlapping body-height conditions.
+   Hold out people/pets and days. Report class confusion and unknowns independently
+   of location error so a height shortcut cannot stand in for discrimination.
+5. **Fusion and recovery.** Compare one-link and multi-link inference on the same
+   held-out sessions. Repeat direct USB versus remote transport and link-interruption
+   tests. Show unavailable or stale position explicitly rather than carrying it
+   forward as a fresh observation.
+6. **Product use.** Once sensing gates pass, observe non-experts installing, enrolling,
+   calibrating, validating and recovering the system. Record intervention counts and
+   time to a correctly interpreted class/location/uncertainty display.
 
-Thirty-second blocks and five sessions are starting pilot settings, not a statistical
-guarantee. Expand only in response to a concrete uncertainty in the measurements.
+## Evaluation and evidence rules
 
-## Evaluation rules
+- Freeze targets and final test splits before tuning. Split whole sessions before
+  generating overlapping windows; fit preprocessing only on training sessions.
+- Keep an untouched final test set of sessions, positions and subjects/pets. Report
+  each population and session count and the physical conditions to which results apply.
+- Preserve all truth opportunities in detection/classification/coverage denominators.
+  Report conditional position errors with location coverage, not as a standalone score.
+- Report Euclidean 3D and separate x/y/z absolute errors, especially vertical error.
+  Compare measured z against fixed-height and class-height controls on held-out data.
+- Bootstrap uncertainty by session, with subgroup reports for class, still/moving,
+  crouching, overlap, room changes and failed input streams. Do not treat adjacent
+  frames as independent physical trials.
+- Record unsuccessful and inconclusive trials and explicit no-go results. A better
+  plot or a changed threshold after seeing test data does not turn a failed gate green.
 
-- Split by complete recording sessions before generating overlapping windows. Keep
-  every window from a session in the same split. Fit normalization and feature
-  selection using training sessions only.
-- Preserve a final untouched test set. Report participant/session counts, room,
-  placement, channel, packet rate, and the exact code/firmware revisions with results.
-- Compare four-direction predictions with a majority-class baseline and the 25%
-  balanced-chance reference. Report macro F1 and a confusion matrix. Bootstrap
-  uncertainty by session, not by treating neighboring frames as independent trials.
-- Predeclare a useful target before model tuning. A suggested orientation pilot gate
-  is macro F1 at least 0.60 across held-out sessions at the fixed marked position;
-  passing that gate does not establish accuracy elsewhere or for other people.
-- Include a no-person condition and shuffled-label control. Report failures and
-  room changes; avoid presenting the best selected recording as typical performance.
-- Keep initial features amplitude based. Raw phase has packet-dependent offsets;
-  several ordinary ESP32s do not form a phase-coherent antenna array.
-
-## Expansion decision
-
-If the first link is healthy but orientation is ambiguous, add two spatially separated
-receivers around the marked area and repeat the same protocol. The same AP can be
-the transmitter; alternatively use one controlled ESP32 transmitter plus two or
-three receivers. Compare one-link and multi-link results on identical held-out
-sessions. Do not promise continuous heading, joint-level pose, or multi-person
-tracking based on this classification experiment.
-
-Research precedent: [orientation and activity](https://arxiv.org/abs/2210.05078),
-[FreeSense identity](https://arxiv.org/abs/1608.03430),
-[DensePose from Wi-Fi](https://arxiv.org/abs/2301.00250). These studies motivate
-experiments; their accuracy does not transfer to our hardware or room.
+The original [offline scorer](evaluation.md) can evaluate caller-supplied single
+class/coordinate opportunities and count missing/stale estimates. It does not
+establish acquisition, physical provenance, independent labels, frozen splits,
+multitrack association or confidence calibration. No product sensing accuracy has
+been established by the synthetic examples.

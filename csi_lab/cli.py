@@ -12,6 +12,7 @@ from pathlib import Path
 from . import __version__
 from .parser import CSIParser
 from .quality import summarize
+from .evaluate import evaluate
 
 
 def utc_now() -> str:
@@ -143,7 +144,7 @@ def positive_float(value):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Preserve ESP-CSI logs and inspect capture quality.")
+    parser = argparse.ArgumentParser(description="Capture CSI logs, inspect quality, and score supplied labels and coordinates.")
     subcommands = parser.add_subparsers(dest="command", required=True)
     command = subcommands.add_parser("capture", help="capture CSV into a new directory")
     sources = command.add_mutually_exclusive_group(required=True)
@@ -160,10 +161,16 @@ def main(argv=None) -> int:
     command.add_argument("--synthetic", action="store_true", help="mark this capture as synthetic")
     summary = subcommands.add_parser("summarize", help="emit quality JSON for a capture directory")
     summary.add_argument("directory", type=Path)
+    evaluation = subcommands.add_parser("evaluate", help="score supplied labels/coordinates; does not infer CSI positions")
+    evaluation.add_argument("--truth", type=Path, required=True)
+    evaluation.add_argument("--predictions", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "capture":
             return capture(args)
+        if args.command == "evaluate":
+            print(json.dumps(evaluate(args.truth, args.predictions), indent=2, allow_nan=False))
+            return 0
         print(json.dumps(summarize(args.directory), indent=2, allow_nan=False))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as exc:

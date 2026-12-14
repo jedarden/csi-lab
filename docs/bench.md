@@ -2,14 +2,15 @@
 
 ## Read-only assessment
 
-Checked 2026-12-13 UTC (2026-12-12 in the operator's timezone):
+Initial inventory checked 2026-12-13 UTC. Chip details below were established by
+ROM queries and a complete flash read on 2026-12-14 UTC:
 
 | Item | Observed state |
 | --- | --- |
 | USB device | One Espressif native USB JTAG/serial device, VID:PID `303a:1001` |
 | Serial interface | `/dev/ttyACM1` at inspection; prefer `/dev/serial/by-id/` |
-| Exact ESP32 variant | Not established by USB identity; inspect before building firmware |
-| Current firmware / CSI output | Not inspected; opening a port can reset the board |
+| Exact ESP32 variant | ESP32-S3 QFN56 revision v0.2; embedded 4 MB flash and 2 MB PSRAM |
+| Current firmware / CSI output | Existing flash backed up; application behavior and CSI output untested |
 | Existing Spaxel mothership | Inactive; its desired-state configuration deliberately pauses it |
 | Python / esptool | Available on bench |
 | Python serial package | Not installed in bench's default Python |
@@ -18,8 +19,22 @@ Checked 2026-12-13 UTC (2026-12-12 in the operator's timezone):
 | USB/IP modules loaded | None observed |
 
 Module files establish kernel support, not a functioning remote USB connection.
-No board was reset, flashed, or attached through USB/IP for this assessment. No
-paused service was started. Do not infer CSI readiness from USB enumeration alone.
+The original inventory opened no serial ports. The later ROM identification/readback
+used bounded esptool queries and reversible resets after a root-level port-ownership
+check found no holders. No replacement firmware or eFuse was written, no USB/IP was
+attached, and the operator-paused service remained inactive. Do not infer CSI readiness
+from USB enumeration or chip identification alone.
+
+## Verified recovery preparation
+
+Vendor esptool v5.2.0 identified the chip and reported Secure Boot and flash
+encryption disabled. A ROM-only full flash read completed successfully: 4,194,304
+bytes, independently checked by size and SHA-256. A verified private copy is retained
+in ignored `data/recovery/bench-esp32s3-20261214/` on codinghome; the owning bead
+records its hash and the original bench artifact path. Backup files are mode 0600
+inside a mode-0700 directory and may contain network configuration. Never inspect,
+print, or commit their contents. A readback is recovery preparation, not a completed
+restore rehearsal or evidence of CSI functionality.
 
 Reproduce the non-invasive inventory from codinghome:
 
@@ -35,12 +50,11 @@ and installed/loaded modules; it never opens serial ports. The output stays loca
 1. Establish the exact chip and preserve a recovery image/configuration for the
    installed firmware before replacing it. An esptool chip query can reset the board,
    so it belongs to a scheduled hardware session, not the read-only inventory.
-2. Use Espressif's `examples/get-started/csi_recv_router` for a single board + AP
-   experiment. Source reference inspected at commit
-   `8633d67152db2808f141cc1595970aa9cf406045`; no upstream code is vendored here.
-   Follow that revision's ESP-IDF/component requirements rather than assuming an
-   arbitrary installed IDF version works. Record the chosen target, IDF version,
-   upstream commit, and built firmware hash alongside the session.
+2. Write original application firmware using the documented ESP-IDF CSI APIs.
+   Keep callback work bounded, preserve source/channel/clock/sample metadata, and
+   queue formatting outside the Wi-Fi task. Pin the standard SDK and record its
+   version, application source revision, configuration, and built firmware hash.
+   Do not copy vendor example applications or another repository's firmware.
 3. Configure the AP/credentials privately in the firmware build environment. Do not
    commit generated sdkconfig, passwords, board backups, or real serial logs here.
 4. Once firmware is provisioned, capture on bench with the optional serial extra,
@@ -48,21 +62,35 @@ and installed/loaded modules; it never opens serial ports. The output stays loca
 5. Confirm nonzero valid frames and stable source/channel/PHY grouping. The quality
    summary is a capture check, not a motion detector.
 
-Initial provisioning and firmware backup are pending hardware work. This bootstrap
-does not install firmware, an IDF toolchain, a daemon, or a classifier on bench.
+Chip identification and full backup are complete. Reviewed original images were
+compiled, loaded with device hash verification, reset, and exercised in short real
+captures. Drop counts below use runtime-snapshot deltas, not total capture rows or
+an RF packet-loss estimate. The unfiltered v0.1.0 trial recorded 2,202 frames with 223/1,739 observed
+candidate queue drops. Buffered v0.1.1 recorded 2,250 frames with 240/2,092 drops;
+uncontrolled traffic prevents a causal throughput-improvement claim.
 
-## Reuse boundaries
+A v0.1.1 build differing only in a private source filter recorded 1,232 valid frames
+and one internally malformed CSV row in 30.035 seconds. Runtime snapshots show
+2,191 candidates minus 1,110 explicitly filtered = 1,081 selected candidates, with
+14 queue drops (1.30%) and 1,066 emitted records; queue occupancy rose 2→3. All valid
+frames match the selected source. The malformed row contains joined CSI markers;
+the cause remains unresolved. A PHY calibration-load NVS warning also remains.
 
-The existing Spaxel repository has firmware and a network receiver; inspect its
-active code and actual hardware evidence before choosing a different firmware path.
-Its binary replay format needs an explicit adapter before this CLI can import it.
-The existing `pose-detection` camera project could supply optional orientation labels
-in a later, consented labeling session; no camera is activated by CSI Lab.
+These are acquisition/transport findings from unlabeled captures, not a loss-free
+acceptance result, detection threshold, minimum-object size or 3D performance.
+Raw data, source identity and manifests stay private. The filtered v0.1.1 build is
+currently running on bench; no classifier or validated 3D sensing system exists yet.
+
+## Original implementation boundary
+
+Use vendor interface documentation and standard SDKs as dependencies. Application
+firmware, inference, calibration, UI and experiments are developed for this project.
+The earlier proposal to reuse other applications is superseded by the user's
+[originality requirement](notes/originality.md). An independent physical reference
+method still needs to be established for person/pet and 3D evaluation.
 
 Managed bench packages, modules, and services belong in `declarative-config` under
 `nixos/bench/`; this repository can describe the desired integration and own an
 application deployment bead, but does not mutate bench's NixOS configuration.
 
-Sources: [ESP-CSI](https://github.com/espressif/esp-csi),
-[pinned router receiver](https://github.com/espressif/esp-csi/tree/8633d67152db2808f141cc1595970aa9cf406045/examples/get-started/csi_recv_router),
-[Spaxel](https://git.ardenone.com/jedarden/spaxel).
+API reference: [Espressif CSI documentation](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32s3/api-guides/wifi.html#wi-fi-channel-state-information).

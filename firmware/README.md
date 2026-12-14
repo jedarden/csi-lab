@@ -1,0 +1,218 @@
+# Original ESP32-S3 CSI acquisition
+
+This is original CSI Lab application code using Espressif's standard ESP-IDF
+v5.4.4 SDK. It receives on a fixed channel, queues complete raw CSI records,
+and exports CSV for the existing host importer. It has no sensing model and
+does not estimate presence, class, position, or identity. Compilation is not
+evidence of real CSI reception. The first v0.1.0 hardware trial received real
+CSI but showed transport queue drops. The v0.1.1 repeat also received real CSI
+and retained drops; a throughput improvement has not been established.
+
+## Target and receive behavior
+
+The target is ESP32-S3 with a 4 MB flash. The console uses the native USB
+Serial/JTAG interface, not USB OTG/TinyUSB or an external UART bridge. Select
+the unique Espressif `/dev/serial/by-id/` device at capture time; a saved
+`ttyACM` number may change. Use host serial setting 115200; native USB does
+not have the physical UART throughput implied by that baud setting.
+
+The station radio starts without association, scanning, SSID, or credentials.
+Promiscuous reception admits management and data frames on the configured
+primary channel, with HT20 and no secondary channel. Wi-Fi settings use RAM;
+the application does not initialize, erase, or write NVS. It never calls a
+packet transmit API. This is an acquisition experiment, not a guarantee of
+RF silence from every SDK/radio implementation.
+
+`main/Kconfig.projbuild` exposes channel (default 6, range 1–11), optional
+source MAC, queue depth (default 32), maximum CSI bytes (default 1024), and
+header/diagnostic interval (default 5 seconds). A nonempty MAC must have exact
+`aa:bb:cc:dd:ee:ff` syntax; malformed configuration leaves the radio uninitialized.
+The development default accepts all sources. Keep real captures private and
+select one transmitter and compatible PHY group before comparing frames.
+Channels, traffic volume, packet modulation, and SDK/hardware behavior can
+prevent usable CSI. Zero frames is a failed acquisition check, not an empty-room
+observation. This app does not generate traffic to repair that condition.
+
+## USB transport hypothesis and measurement
+
+The v0.1.0 trial imported 2202 real CSI frames in 30 seconds with zero malformed
+rows, but its observed 20-second diagnostic interval had 1739 new candidates,
+1516 emitted records and 223 queue drops (about 12.8% of candidates). Those are
+acquisition/transport observations, not sensing performance.
+
+Version 0.1.1 installs Espressif's USB Serial/JTAG interrupt-driven driver with
+an 8192-byte TX ring and 256-byte RX ring, then selects the driver-backed VFS
+before starting the exporter. Line endings remain LF. This replaces the SDK's
+default busy-waiting VFS writer. The receive queue default rises from 8 to 32
+complete records, adding about 25 KiB of bounded buffering at the default payload
+size. The hypothesis is that interrupt-driven USB draining and extra burst
+capacity reduce exporter stalls and record drops while the host is reading.
+
+The CSI payload, CSV columns, sequence/counter rules and nonblocking callback
+are unchanged. No deliberate decimation or drop-counter reset is introduced.
+The exporter and ordinary logging can block when the host is not draining USB;
+larger bounded buffers cannot cure sustained overload or a disconnected host.
+Repeat the same bounded 30-second capture and compare candidate/emitted/drop
+deltas during the observed host-connected interval, valid/malformed rows and
+source/PHY grouping. Changed traffic can confound a comparison. The new build
+and serialization check establish compatibility, not a measured improvement.
+
+The 2026-12-14 v0.1.1 repeat captured 2250 real frames in 30.033 seconds with
+zero malformed rows and 18 source/PHY groups. Six regular diagnostics span
+25.070 seconds: candidate delta 2092, emitted delta 1821, queue-drop delta 240
+(11.47%), output-error delta zero, and queued records rising from zero to 31.
+One initially buffered boot diagnostic was excluded because its 45-second gap
+predated the host-connected observation window. Ambient traffic was uncontrolled;
+this comparison with v0.1.0's 12.82% interval does not establish an improvement.
+The PHY boot log reported uninitialized NVS while loading calibration data;
+CSI reception subsequently ran, but that startup diagnostic remains unresolved.
+Private evidence is under ignored `data/bench-original-csi-v0.1.1-20261214/`
+and `data/provisioning/bench-esp32s3-v0.1.1-20261214/`.
+
+A later 30-second experiment used the existing source-MAC setting to select
+one channel-6 AP privately matched to 1188 frames in the preceding capture
+(cached signal 94). This was intended per-link source selection, with identical
+v0.1.1 application code; generated SDK configurations differed only in
+`CONFIG_CSI_LAB_SOURCE_MAC`. The filtered capture lasted 30.035 seconds and
+contained 1232 valid real frames, all from that AP, plus one malformed CSV row
+and seven source/PHY groups. One AP still requires PHY-specific grouping.
+
+Six regular diagnostics over 25.070 seconds reported deltas of 2191 candidates,
+1110 explicitly filtered candidates, zero invalid/oversized records, 1066 emitted
+records and 14 queue drops, with queued records rising from two to three and
+zero output errors. The selected-source denominator is
+`2191 - 1110 - 0 - 0 = 1081`; drops were 14/1081 (1.30%). The initially buffered
+boot diagnostic was excluded. Source selection reduced exported load but did
+not establish lossless transport or prove the buffering hypothesis/general
+capacity. The malformed row was internal to the capture, not its final boundary;
+it contained two CSI record markers and failed CSV parsing. Its cause and the
+PHY NVS warning remain unresolved. No additional optimization or sensing claim
+follows from this short ambient-traffic observation.
+
+The source identity/defaults, build and capture evidence remain private under
+ignored `data/provisioning/bench-esp32s3-v0.1.1-filtered-20261214/`,
+`data/bench-original-csi-v0.1.1-filtered-20261214/` and
+`/home/coding/scratch/csi-lab-firmware-build-v0.1.1-filtered/`. Both prior
+all-source captures are preserved; the board is left running filtered v0.1.1.
+
+## Export contract and bounded work
+
+The Wi-Fi task callback counts candidates before filtering, validates pointers
+and length, copies metadata and raw signed bytes, and attempts a nonblocking
+FreeRTOS queue send. It never formats output, allocates memory, logs, or waits
+for queue space. A lower-priority task formats complete CSV rows. Records above
+the configured maximum are dropped whole rather than truncated. The vendor
+ESP32-S3 table lists a maximum of 612 bytes; 1024 leaves bounded headroom.
+
+Each accepted row is `CSI_DATA` with the host importer's column order:
+
+```text
+type,id,mac,rssi,rate,sig_mode,mcs,bandwidth,smoothing,not_sounding,aggregation,stbc,fec_coding,sgi,noise_floor,ampdu_cnt,channel,secondary_channel,local_timestamp,ant,sig_len,rx_state,len,first_word,data
+```
+
+The quoted `data` field contains a bracketed, comma-separated signed integer
+array in the SDK's original Imaginary/Real order. `len` remains the original
+byte count; `first_word` carries `first_word_invalid` without removing the
+invalid first four bytes. Host preprocessing must honor that flag. There is
+no averaging, LTF merging, CSI channel filtering, or manual scaling. The raw
+receive metadata travels with the record, including the device-local timestamp.
+
+The header repeats every configured interval, including while idle, so capture
+can start after boot. Ordinary `csi_lab` log lines report cumulative candidate,
+filtered, invalid, oversized, queue-drop, output-error and emitted counts.
+The 32-bit record ID counts all callbacks, including rejected/dropped records,
+so gaps require diagnostics rather than assuming RF packet loss alone. IDs and
+driver timestamps wrap and reset on reboot; neither is a globally synchronized
+packet ID. Periodic diagnostics are snapshots, not a transactional accounting
+identity. USB output can stall or lose data; bounded queue drops remain visible
+when diagnostics resume. There is no acknowledgement/retransmission protocol.
+
+## Reproducible build without flashing
+
+Verified SDK container (Linux amd64):
+
+```text
+espressif/idf:v5.4.4
+espressif/idf@sha256:9ce51d4ace496845678065dc86f8e55fb9c25fc9f01f45597042afa7ed546926
+```
+
+Run on codinghome from `/home/coding/csi-lab`. Source is mounted read-only.
+Generated sdkconfig, tools home and build output use a task-specific container
+temporary directory, then are exported into host scratch. The container has no
+serial device mounts and no network during compilation. Compilation runs with
+the numeric host UID/GID. Rootless Docker remaps those IDs, so `docker cp` exports
+the result with the invoking host user's ownership rather than using a writable
+host bind mount. The named stopped container is removed after export.
+
+```bash
+mkdir -p /home/coding/scratch/csi-lab-firmware-build-v0.1.1/home
+docker run --name csi-lab-firmware-build --network none \
+  --cpus 4 --memory 6g --pids-limit 512 \
+  --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp/csi-lab-firmware-build/home \
+  -e IDF_CCACHE_ENABLE=0 -e IDF_COMPONENT_MANAGER=0 \
+  -v /home/coding/csi-lab/firmware:/project:ro \
+  -w /project \
+  espressif/idf@sha256:9ce51d4ace496845678065dc86f8e55fb9c25fc9f01f45597042afa7ed546926 \
+  bash -c 'set -e
+    mkdir -p /tmp/csi-lab-firmware-build/home
+    idf.py -B /tmp/csi-lab-firmware-build/build -D IDF_TARGET=esp32s3 \
+      -D SDKCONFIG=/tmp/csi-lab-firmware-build/sdkconfig \
+      -D SDKCONFIG_DEFAULTS=/project/sdkconfig.defaults build' \
+  > /home/coding/scratch/csi-lab-firmware-build-v0.1.1/build.log 2>&1
+docker cp csi-lab-firmware-build:/tmp/csi-lab-firmware-build/. \
+  /home/coding/scratch/csi-lab-firmware-build-v0.1.1/
+docker rm csi-lab-firmware-build
+```
+
+For a different channel/source, create an untracked defaults overlay in scratch
+and mount it read-only at `/session.defaults`, then pass
+`-D SDKCONFIG_DEFAULTS='/project/sdkconfig.defaults;/session.defaults'`
+on the first configure into a fresh build/config path. Existing sdkconfig values
+take precedence over defaults. Keep real source MACs in private session metadata,
+not committed defaults. Record the generated sdkconfig hash for each build.
+
+Host output paths:
+
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/sdkconfig`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/csi_lab_acquire.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/csi_lab_acquire.elf`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/bootloader/bootloader.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/partition_table/partition-table.bin`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build/flasher_args.json`
+- `/home/coding/scratch/csi-lab-firmware-build-v0.1.1/build.log`
+
+Review generated flash offsets/configuration and preserve the private full-flash
+recovery backup before a separately authorized hardware provisioning step.
+The build command does not flash, open a serial device, or change bench services.
+
+## API provenance
+
+No application examples or other projects were used as implementation templates.
+The SDK remains a standard dependency rather than vendored application code.
+
+- [ESP-IDF v5.4.4 ESP32-S3 Wi-Fi APIs](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32s3/api-reference/network/esp_wifi.html): initialization, station mode, channel/bandwidth, promiscuous filters, CSI registration/configuration/enabling, receive types.
+- [ESP32-S3 CSI driver documentation](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32s3/api-guides/wifi.html#wi-fi-channel-state-information): callback lifetime, task/queue guidance, byte order, lengths and invalid word.
+- [Native USB Serial/JTAG console](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32s3/api-guides/usb-serial-jtag-console.html): console selection and buffering/sleep limitations.
+- SDK v5.4.4 API headers `components/esp_driver_usb_serial_jtag/include/driver/usb_serial_jtag.h` and `usb_serial_jtag_vfs.h`: driver buffer configuration, installation, line endings and driver-backed blocking VFS. Inspected in the pinned standard SDK image; no application examples inspected.
+
+Build evidence and artifact hashes belong with the outcome/session record.
+The SDK build succeeded on 2026-12-14 using ESP-IDF commit
+`296b6eab9445fd720e71aecab961e2d3fbca9944` and GCC 14.2.0
+(`esp-14.2.0_20260121`). To check the serial contract without an SDK or board:
+
+```bash
+python3 firmware/tests/check_protocol.py
+```
+
+This requires Python 3.11+ and `cc`. It extracts the production C header,
+record and formatter, substitutes a host metadata container, compiles with
+warnings as errors, and feeds the actual emitted synthetic CSV to `CSIParser`.
+It checks every metadata column, full signed byte values at the maximum payload,
+a short record, invalid-word handling and Imaginary/Real order. Use
+`--output-dir /home/coding/scratch/csi-lab-firmware-build-v0.1.1/protocol-test` to retain
+the synthetic harness/output. The separate SDK build verifies real field types;
+this host check does not test the callback, queue, USB driver or radio.
+
+Hardware reception, queue behavior under traffic, source filtering on air, and
+capture compatibility still require measured bench validation.

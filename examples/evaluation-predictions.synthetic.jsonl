@@ -1,0 +1,2 @@
+{"session":"synthetic-demo","sample_id":"empty","class":"empty","status":"unknown","synthetic":true}
+{"session":"synthetic-demo","sample_id":"person","class":"person","position_m":[1.1,2.1,1.3],"status":"located","synthetic":true}

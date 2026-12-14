@@ -1,12 +1,16 @@
 # CSI Lab
 
-Reproducible ESP32 Wi-Fi CSI experiments for motion, body orientation, and eventually
-enrolled-person recognition. Start with one receiver and an access point, measure
-what works in the room, then add spatially separated receivers.
+An original ESP32 Wi-Fi CSI system under development to detect people and large
+pets, classify them, and locate them in 3D relative to calibrated nodes. The product
+goal is straightforward deployment, guided setup, and an understandable live view
+whose position estimates are supported by real measurements.
 
-**Status:** project bootstrap. The capture and quality tools run on synthetic logs;
-presence, orientation, identity, and localization have not been validated on hardware.
-This repository does not contain a trained sensing model or new ESP32 firmware.
+**Status:** capture/quality software exists; hardware sensing and the product UI are
+unfinished. Synthetic tests establish software behavior, not person/pet detection or
+3D accuracy. Our original firmware runs on the bench ESP32-S3 and records real CSI;
+short trials expose transport loss and an unresolved malformed record. The current
+research priority is the smallest repeatably detectable object under controlled
+conditions. No object-size limit has been measured. Individual recognition is excluded.
 
 ## Try it without hardware
 
@@ -16,39 +20,48 @@ Python 3.11+; the file-input workflow needs no third-party packages. From the re
 python3 -m unittest discover -s tests -v
 python3 -m csi_lab capture --input examples/synthetic.csv --output data/demo --node rx-01 --label empty --session demo --synthetic
 python3 -m csi_lab summarize data/demo
+python3 -m csi_lab evaluate --truth examples/evaluation-truth.synthetic.jsonl --predictions examples/evaluation-predictions.synthetic.jsonl
 ```
 
 Capture directories are exclusive: choose another output directory for another run.
 The synthetic fixture exercises ingestion; its numbers do not measure sensing accuracy.
 Raw logs, normalized frames, metadata, and summaries belong in ignored `data/`.
 
-## Project approach
+## Product approach
 
-- Use [Espressif ESP-CSI](https://github.com/espressif/esp-csi) as the initial source
-  of header-based CSV serial logs. Its router receiver example works with one board
-  and an ordinary access point; router compatibility and placement need testing.
+- Design the firmware, feature extraction, inference, interface, and experiments
+  for this project. Use documented vendor APIs and standard dependencies; do not
+  copy application code, models, interfaces, or feature lists from other projects.
+- Calibrate node positions and mounting heights in meters. Prove localization
+  against independent ground truth in all three axes before claiming 3D sensing.
 - Keep original CSI samples and metadata, flag malformed records, and inspect capture
   quality before using data for any classifier. Amplitudes omit the first four values
   when the firmware flags `first_word_invalid`; raw data stays intact.
 - Train and evaluate across separate recording sessions. A split of neighboring
-  frames from one recording is not evidence that orientation generalizes.
+  frames from one recording is not evidence that class or position estimates generalize.
 - Add receivers in different positions when the first link is repeatable. USB-over-LAN
   preserves bench's ability to flash and recover remote boards; it does not itself add
   RF measurements or synchronize the radios.
+- Guide users through deployment, node enrollment, placement/calibration, and health
+  checks. Display uncertain, missing, or stale estimates clearly rather than drawing
+  an apparently precise occupant when the measurements cannot support one.
 
-## Existing work to reuse
+## What CSI measures
 
-[Spaxel](https://git.ardenone.com/jedarden/spaxel) already has ESP32 firmware, network
-streaming, recording, and a localization stack. This project focuses on labeled
-experiments and evidence for orientation/identity, rather than copying that system.
-Spaxel binary recordings need a future explicit adapter; they are not ESP-CSI CSV.
-Its simulator results do not establish physical accuracy for this project.
+At 2.4 GHz the wavelength is about 12.5 cm (five inches). That is not a voxel size.
+CSI measures the combined radio channel across subcarriers; it does not deliver a
+cloud of body points. An eventual 3D marker represents an inferred position with
+measured uncertainty. See the [original research protocol](docs/research/feasibility.md).
 
 ## Documentation
 
 - [Application plan and implementation status](docs/plan/plan.md)
 - [Design decisions and experiment notes](docs/notes/README.md)
-- [Research sources and reuse boundaries](docs/research/README.md)
+- [Technical references and original research](docs/research/README.md)
+- [Originality and provenance requirements](docs/notes/originality.md)
+- [Offline class/coordinate evaluation](docs/evaluation.md)
+- [Original acquisition firmware](firmware/README.md)
+- [Smallest-object detectability study](docs/research/detectability.md)
 
 Operational guides:
 

@@ -1,6 +1,7 @@
 # CSI Lab
 
-This repository is an experiment harness for ESP32 Wi-Fi channel state information.
+This repository develops an original ESP32 Wi-Fi CSI system to detect people and
+large pets, classify them, and locate them in 3D relative to calibrated nodes.
 Forgejo is authoritative; GitHub is a server-side public mirror. Work on `main`.
 
 - Use `bead` (bead-rs); inspect `.beads/config.json` and checkpoint before mutations.
@@ -16,10 +17,22 @@ Forgejo is authoritative; GitHub is a server-side public mirror. Work on `main`.
   ignored `data/` or task-specific scratch directories. Commit only synthetic fixtures.
 - Preserve raw CSI values and source metadata. Honor `first_word_invalid`, preserve
   Imaginary/Real order, and report malformed data rather than silently accepting it.
-- Do not describe presence, position, orientation, or identity as working without
+- Do not describe detection, person/pet classification, or 3D position as working without
   measured held-out hardware evidence. Split evaluation by recording session.
-- Reuse Espressif ESP-CSI and inspect Spaxel before adding firmware or localization.
-- Opening serial ports can reset a board. This bootstrap does not authorize flashing,
-  resetting, USB/IP attachment, or restarting paused services on bench.
+- Design features, firmware, algorithms, UI, and experiments for this project. Do not
+  copy, fork, transplant, or inspect other repositories as implementation templates.
+  Standard SDKs and dependencies are permitted; cite vendor API documentation and
+  primary research as references. Own measurements establish performance.
+- Detecting and classifying people versus large pets is in scope. Recognizing named
+  individuals is excluded. Treat uncertain class/location as unknown.
+- CSI is an aggregate radio-channel measurement. A 2.4 GHz wavelength of about 12.5 cm
+  does not create 12.5 cm voxels. Prove vertical localization with independent ground
+  truth; a class-based height guess or rendered point cloud is not that evidence.
+- Opening serial ports can reset a board. Verify port ownership, identify the board,
+  and preserve private recovery artifacts before replacing existing firmware. Avoid
+  device-wide changes when a narrower operation suffices. Keep operator-paused
+  services paused; their restart is not a prerequisite for this independent system.
 - Managed bench changes belong in `declarative-config` through its NixOS/GitOps flow.
-- No UI is required for the CLI. Any future UI entry point must mount Agentation.
+- The product needs guided deployment, node calibration, health diagnostics, and an
+  understandable 3D view with uncertainty/stale states. No product UI exists yet.
+  Every future UI entry point must mount Agentation and verify agentation-root.

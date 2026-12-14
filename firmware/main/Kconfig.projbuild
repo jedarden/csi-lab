@@ -1,0 +1,40 @@
+menu "CSI Lab acquisition"
+
+config CSI_LAB_CHANNEL
+    int "Fixed 2.4 GHz primary channel"
+    range 1 11
+    default 6
+    help
+        Receive only on this channel. Match the intended AP/transmitter;
+        this firmware does not scan, associate, or configure credentials.
+
+config CSI_LAB_SOURCE_MAC
+    string "Transmitter MAC filter (aa:bb:cc:dd:ee:ff; empty accepts all)"
+    default ""
+    help
+        Select one source for comparable link measurements. The development
+        default accepts every source; keep captures private and group by MAC.
+        Invalid nonempty syntax prevents radio initialization.
+
+config CSI_LAB_QUEUE_DEPTH
+    int "Maximum queued CSI records"
+    range 2 32
+    default 32
+    help
+        Bound transient receive bursts while the lower-priority exporter drains
+        USB output. A larger queue cannot fix sustained host backpressure.
+
+config CSI_LAB_MAX_BYTES
+    int "Maximum CSI bytes per record"
+    range 612 1024
+    default 1024
+    help
+        A larger SDK record is rejected whole and counted, never truncated.
+        The ESP32-S3 vendor table lists up to 612 CSI bytes per packet.
+
+config CSI_LAB_STATUS_SECONDS
+    int "Header and diagnostic interval in seconds"
+    range 1 60
+    default 5
+
+endmenu

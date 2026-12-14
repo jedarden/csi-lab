@@ -1,27 +1,33 @@
-# Research sources and reuse boundaries
+# Technical references and original research
 
-This index collects sources already referenced by the project guides. It records
-why they matter and what they do not establish for CSI Lab; it is not a new
-literature review or a claim that upstream behavior was revalidated here.
+Our design and experiments follow the user's product requirements: detect people
+and large pets, distinguish those classes, and estimate their positions in 3D.
+The [feasibility protocol](feasibility.md) defines our own hypotheses, controls,
+measurements, and failure criteria. The current priority is the
+[smallest-object study](detectability.md), before pet-envelope work. Original
+firmware has acquired real CSI, but no controlled object-size or localization
+result has been established.
 
-| Source | Intended use | Boundary |
+We do not copy other repositories' application code, firmware, models, feature lists,
+interfaces, datasets, or research results. Published engineering knowledge is cited
+as background; it does not establish accuracy on our hardware. See
+[provenance](../notes/originality.md) and the [application plan](../plan/plan.md).
+
+| Reference | Reason to consult it | Boundary |
 | --- | --- | --- |
-| [Espressif ESP-CSI](https://github.com/espressif/esp-csi) | Initial firmware and CSV export reference | Match the exact chip, configuration, and ESP-IDF requirements; this repo vendors no firmware |
-| [Pinned router receiver](https://github.com/espressif/esp-csi/tree/8633d67152db2808f141cc1595970aa9cf406045/examples/get-started/csi_recv_router) | Previously inspected single receiver + AP starting point | AP compatibility, board target, installed firmware, and physical capture remain unverified |
-| [Spaxel](https://git.ardenone.com/jedarden/spaxel) | Existing firmware, streaming, recording, and localization work to inspect/reuse | Its binary recordings need an adapter; simulator results do not establish this project's physical accuracy |
-| [Orientation and activity study](https://arxiv.org/abs/2210.05078) | Motivation for orientation/activity experiments | Published results do not transfer to our room, radio configuration, or evaluation split |
-| [FreeSense identity](https://arxiv.org/abs/1608.03430) | Motivation for later enrolled-person research | No enrolled identity dataset/model or unknown-person rejection evidence exists here |
-| [DensePose from Wi-Fi](https://arxiv.org/abs/2301.00250) | Background for distinguishing sensing research from a pose claim | This project contains no pose model and has no joint-level or multi-person tracking evidence |
-| [Linux USB/IP protocol](https://docs.kernel.org/usb/usbip_protocol.html) | Background for remote USB transport | Kernel module files alone do not prove working device attachment, reset, flashing, or recovery |
-| [VirtualHere Linux client](https://www.virtualhere.com/usb_client_software) and [server](https://www.virtualhere.com/usb_server_software) | Alternative noted by the remote USB guide | Untested with our board; licensing/device limits need checking before a purchase decision |
+| [Espressif CSI API documentation](https://docs.espressif.com/projects/esp-idf/en/v5.4.4/esp32s3/api-guides/wifi.html#wi-fi-channel-state-information) | Documented sample representation, CSI configuration, callback constraints | API reference only; original application code must be written and tested here; matches the prototype SDK build version |
+| [Espressif Wi-Fi guide v5.4](https://docs.espressif.com/projects/esp-idf/en/v5.4/esp32s3/api-guides/wifi.html) | Chip-specific radio modes and bandwidth constraints | Verify against the pinned SDK selected for the actual board |
+| [TI radar fundamentals](https://www.ti.com/lit/wp/spyy005a/spyy005a.pdf) | Distinguish bandwidth-limited delay/range separation from wavelength | Radar geometry is not automatically ESP32 bistatic CSI ranging; no precision guarantee transfers |
+| [Linux USB/IP protocol](https://docs.kernel.org/usb/usbip_protocol.html) | Standard remote USB transport and device access | Does not establish reset/re-enumeration/flash recovery for our board |
 
-Use [bench](../bench.md) for the recorded inventory and firmware prerequisites,
-[experiments](../experiments.md) for held-out measurement rules, and
-[remote USB](../remote-usb.md) for the actual acceptance trial. The
-[application plan](../plan/plan.md) distinguishes working ingestion from pending
-hardware and sensing work.
+Standard dependencies such as ESP-IDF and pyserial retain their own licenses and
+versions. Reading interface documentation is separate from importing an example
+application. The legacy ESP-CSI text-log format is an interoperability input to our
+original parser, not a plan to copy the ESP-CSI example firmware.
 
-Further research should answer a concrete open question from that plan. Record the
-source revision/date, applicable hardware and conditions, reproducible evidence,
-and the resulting decision. Inspect active upstream/local code before selecting a
-reuse path; do not infer implementation authority from a paper or roadmap entry.
+For new findings, record the question, source/date or experiment revision, physical
+conditions, measurements and uncertainty, controls, and resulting decision. Mark
+derivations, hypotheses, synthetic checks, and physical observations separately.
+Claims of globally novel science would need independent evidence; originality here
+means our own requirements-driven design, implementation, experiment execution,
+and honestly attributed results.
