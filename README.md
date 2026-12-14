@@ -5,8 +5,8 @@ pets, classify them, and locate them in 3D relative to calibrated nodes. The pro
 goal is straightforward deployment, guided setup, and an understandable live view
 whose position estimates are supported by real measurements.
 
-**Status:** capture/quality software exists; hardware sensing and the product UI are
-unfinished. Synthetic tests establish software behavior, not person/pet detection or
+**Status:** capture/quality software and a [live labeling console](docs/console.md)
+exist; hardware sensing and the 3D product UI are unfinished. Synthetic tests establish software behavior, not person/pet detection or
 3D accuracy. All four boards on Bench, Minisforum, Pi and Lenovo have produced real
 CSI with our original firmware. A selected Pi link passed a 30-minute controller
 trial with zero observed queue drops or internal malformed records. Bench recovered after a separate native USB
@@ -44,6 +44,17 @@ The default label is `unlabeled`; extraction reports channel features with perso
 presence unknown. The [remote capture guide](docs/remote-capture.md) covers exact
 device selection, native USB, Pi's cached Python runtime, failures and recovery.
 Use the [people-trial protocol](docs/people-trials.md) for genuine empty/person labels.
+
+## Watch live traces and label rooms
+
+```bash
+python3 -m csi_lab.console serve --tailnet           # real nodes from data/console/nodes.json
+python3 -m csi_lab.console serve --demo --data data/console-demo   # SYNTHETIC, no hardware
+```
+
+The page shows each node's channel traces, capture quality and staleness, and
+records your own reports of who is in each room. It does not detect people. The
+[console guide](docs/console.md) covers access, labeling and export.
 
 ## Product approach
 
@@ -85,6 +96,7 @@ measured uncertainty. See the [original research protocol](docs/research/feasibi
 
 Operational guides:
 
+- [Live console and labeling](docs/console.md)
 - [Bench setup and current capability assessment](docs/bench.md)
 - [Capture format and serial usage](docs/capture.md)
 - [Experiment protocol and acceptance gates](docs/experiments.md)

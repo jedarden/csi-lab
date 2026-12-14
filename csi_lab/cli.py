@@ -87,6 +87,7 @@ def capture(args) -> int:
                                   "label": args.label, "session": args.session,
                                   "synthetic": args.synthetic, **result.frame}
                         normalized.write(json.dumps(record, separators=(",", ":")) + "\n")
+                        normalized.flush()
 
                 while True:
                     if args.port and time.monotonic() - started >= args.duration:
@@ -99,6 +100,7 @@ def capture(args) -> int:
                         metadata["stop_reason"] = "end_of_input"
                         break
                     raw.write(chunk)
+                    raw.flush()  # A live reader tails this file while capturing.
                     pending += chunk
                     if pending.endswith(b"\n"):
                         process(pending)

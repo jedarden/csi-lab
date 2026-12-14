@@ -211,6 +211,20 @@ def write_before_deadline(fd, data, deadline, progress=None):
     return sent
 
 
+def output_closed(fd):
+    """True once the receiving end of our output pipe or socket has gone away.
+
+    A silent board produces no write that could fail, so without this the port
+    stays held until the read window ends after the controller disconnects.
+    """
+    try:
+        poller = select.poll()
+        poller.register(fd, 0)  # Errors and hangups are always reported.
+        return any(event & (select.POLLERR | select.POLLHUP) for _, event in poller.poll(0))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def uart_8n1_no_flow(attrs, baud):
     """Set the complete physical UART format, independent of inherited flags."""
     attrs[2] &= ~(termios.CSIZE | termios.PARENB | termios.CSTOPB |
@@ -290,6 +304,8 @@ def remote_main(config):
             if remaining <= 0:
                 break
             readable, _, _ = select.select([fd], [], [], min(1.0, remaining))
+            if output_closed(output_fd):
+                raise BrokenPipeError("output_closed")
             if not readable:
                 continue
             # select may wake late. Never initiate another read after the window.

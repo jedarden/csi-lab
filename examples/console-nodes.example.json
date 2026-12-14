@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    {"id": "bench-rx-01", "transport": "ssh", "room": "", "ssh": "bench", "baud": 115200,
+     "device": "/dev/serial/by-id/REPLACE_WITH_EXACT_ENTRY"},
+    {"id": "minisforum-rx-01", "transport": "ssh", "ssh": "minisforum", "baud": 460800},
+    {"id": "lenovo-rx-01", "transport": "ssh", "ssh": "lenovo", "baud": 115200},
+    {"id": "pi-rx-01", "transport": "ssh", "ssh": "REPLACE_WITH_ADDRESS", "user": "coding", "jump": "bench",
+     "known_hosts": "/path/to/already-verified-known-hosts", "baud": 460800, "reset": "esp32-rts",
+     "remote_python": "/nix/store/REPLACE_WITH_EXISTING_PYTHON/bin/python3"}
+  ]
+}

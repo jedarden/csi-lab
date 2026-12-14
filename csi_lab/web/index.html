@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSI Lab — live channel view and labeling</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script type="importmap">{"imports":{"react":"https://esm.sh/react@18.3.1","react-dom":"https://esm.sh/react-dom@18.3.1","react-dom/client":"https://esm.sh/react-dom@18.3.1/client","react/jsx-runtime":"https://esm.sh/react@18.3.1/jsx-runtime"}}</script>
+<script type="module" src="/agentation.js"></script>
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>CSI Lab — live channel view and labeling</h1>
+  <p id="connection" role="status">Connecting…</p>
+</header>
+
+<div id="disconnected" class="banner" role="alert" hidden>
+  <strong>Disconnected from the console.</strong>
+  Everything below is old. Labels cannot be recorded until the connection returns.
+</div>
+<div id="message" class="banner" role="alert" hidden></div>
+
+<section class="panel" aria-labelledby="guide-title">
+  <details id="guide" open>
+    <summary id="guide-title">How to use this</summary>
+    <ol>
+      <li><strong>Start capture</strong> on a node. Each node is in a different room.</li>
+      <li>Wait for <em>Streaming</em>. Check frames per second and queue drops.</li>
+      <li><strong>Report what is true now</strong> in that room. Press <em>End label</em> when it stops being true.</li>
+      <li>Fix mistakes with <em>Undo</em>, <em>Correct</em> or <em>Void</em>. History is kept.</li>
+      <li><strong>Stop capture</strong>, then <strong>Export</strong> the session.</li>
+    </ol>
+  </details>
+  <p class="legend">
+    <span class="key algorithm"></span> Blue: measured radio-channel change (algorithm).
+    <strong>It is not a person detector</strong> — presence stays unknown.
+    <span class="key operator"></span> Orange: what <strong>you</strong> reported.
+    Unlabeled time is never treated as an empty room.
+  </p>
+</section>
+
+<section id="drafts" class="panel" aria-label="Unconfirmed statements" hidden></section>
+
+<div class="toolbar">
+  <span>Timeline:</span>
+  <span id="ranges" role="group" aria-label="Time range">
+    <button type="button" data-range="120">2 min</button>
+    <button type="button" data-range="300" aria-pressed="true">5 min</button>
+    <button type="button" data-range="600">10 min</button>
+  </span>
+  <span id="session"></span>
+</div>
+
+<main id="nodes"></main>
+
+<section class="panel" aria-labelledby="labels-title">
+  <h2 id="labels-title">Operator reports</h2>
+  <p>
+    <button type="button" id="undo" class="action" disabled>Undo last change</button>
+    <a href="/api/labels.json" download>Download label log (JSON)</a>
+  </p>
+  <div class="scroll"><table id="labels">
+    <thead><tr><th>Node</th><th>Report</th><th>Start</th><th>End</th><th>Length</th><th>How</th><th>Note</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<section class="panel" aria-labelledby="export-title">
+  <h2 id="export-title">Export a recording session</h2>
+  <p>Writes labels and trimmed copies of the matching frames to private storage on the console host.
+     Original captures are never changed. Stop capture first so its last segment is complete.</p>
+  <p>
+    <label>Session <select id="export-session"></select></label>
+    <button type="button" id="export" class="action">Export</button>
+  </p>
+  <p id="export-result"></p>
+</section>
+
+<dialog id="correct">
+  <form method="dialog">
+    <h2>Correct a report</h2>
+    <label>Report <select name="presence">
+      <option value="person_present">Person present</option>
+      <option value="empty">Room empty</option>
+      <option value="unknown">Unknown</option></select></label>
+    <label>Posture <select name="posture">
+      <option value="seated">Seated</option><option value="standing">Standing</option>
+      <option value="still">Still</option><option value="moving">Moving</option>
+      <option value="unspecified">Not specified</option></select></label>
+    <label class="check"><input type="checkbox" name="confirmed_empty">
+      I checked: no person or pet was in the room for this whole interval</label>
+    <label>Start (your local time) <input type="datetime-local" name="start_at" step="1" required></label>
+    <label>End (leave blank if still true) <input type="datetime-local" name="end_at" step="1"></label>
+    <label>Note <input name="note" maxlength="500"></label>
+    <label>Why are you changing it? <input name="reason" maxlength="500" required></label>
+    <p class="error" id="correct-error"></p>
+    <p><button type="submit" value="save" class="action">Save correction</button>
+       <button type="button" id="correct-cancel">Cancel</button></p>
+  </form>
+</dialog>
+
+<div id="tooltip" hidden></div>
+</body>
+</html>

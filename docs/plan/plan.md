@@ -18,7 +18,10 @@ The repository has original Python CSV ingestion/quality diagnostics (11 baselin
 original offline truth-versus-prediction scorer and tests, and operational documentation. The
 original passive acquisition firmware has compiled, loaded, and captured real CSI; its first
 transport trial exposed queue loss that requires improvement. No validated people detector, calibrated
-network, real 3D result, product UI or product deployment exists.
+network, real 3D result, 3D product UI or product deployment exists. A narrow
+[live console](../console.md) shows per-node channel traces and capture quality and
+records operator-reported room labels with audit history and margin-trimmed export
+(owned by `csi-5fa98548`). It makes no presence decision.
 Completion of this plan does not mean completion of that product or successful hardware testing.
 
 Original exploratory [channel-change analysis](../presence.md) now implements two
@@ -156,7 +159,8 @@ All target values are proposed product goals, not validated results; §12 define
 | `csi_lab/features.py`, `inference.py` (planned) | Training-only preprocessing; presence/class and RF-derived xyz with calibrated uncertainty |
 | `csi_lab/tracking.py` (planned) | Gated association and short-lived track IDs; separate predicted and observed state |
 | `csi_lab/evaluate.py` | Original offline supplied-label scorer exists; physical acquisition, frozen splits and release gates remain planned |
-| `csi_lab/server.py`, `ui/` (planned) | Loopback local API/UI, onboarding, geometry, health, uncertainty and artifact versions |
+| `csi_lab/console.py`, `capture_control.py`, `live.py`, `labels.py`, `export.py`, `web/` | Implemented: capture supervision, descriptive live traces, append-only operator labels, labeled-slice export, replay and browser UI |
+| `csi_lab/server.py`, `ui/` (planned) | Product onboarding, geometry, occupant state, uncertainty, 3D view and artifact versions |
 
 ### 6.2 Data Flow
 
@@ -399,7 +403,7 @@ prose edit. Record actual command, host, outcome and scope; a timeout is not a p
 
 | Threat | Vector | Mitigation | Test |
 | --- | --- | --- | --- |
-| Room activity disclosure | logs, labels, LAN UI | local-only storage, ignored real data, loopback bind, explicit export | inspect Git/export and reject unauthenticated non-loopback access |
+| Room activity disclosure | logs, labels, LAN UI | local-only storage, ignored real data, loopback bind by default, explicit export; optional tailnet bind admits only listed signed-in users | inspect Git/export and reject unauthenticated non-loopback access |
 | Device takeover | firmware update or USB/IP | operator-confirmed device identity; trusted management network; hash-verified bundles | wrong-board/mismatched-image refusal and interrupted-update rehearsal |
 | Malformed/spoofed telemetry | serial/network inputs | schema/size/rate bounds, permitted source/boot identity, fail-degraded | fuzz lengths/sequences, unknown sender and stale replay tests |
 | False confidence | synthetic or stale records promoted to live | provenance tags, age and calibration gating throughout UI/API | replay and disconnect scenarios cannot produce fresh measured state |
@@ -538,3 +542,4 @@ to the user to invent feasibility evidence.
 | Date | Change | Author |
 | --- | --- | --- |
 | 2026-12-14 | Replace experiment-only orientation/identity roadmap with one original Greenfield occupant-class and true-3D product plan; freeze evidence boundary and physical no-go gates. | plan-author under csi-dd30bfa2 |
+| 2026-12-14 | Add the admitted live-trace and operator-labeling console; product phases and gates unchanged. | Claude under csi-5fa98548 |

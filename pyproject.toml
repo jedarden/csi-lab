@@ -18,3 +18,6 @@ csi-lab = "csi_lab.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["csi_lab*"]
+
+[tool.setuptools.package-data]
+csi_lab = ["web/*"]

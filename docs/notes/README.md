@@ -43,6 +43,11 @@ artifacts in ignored `data/`, with verification evidence on the owning bead.
   is unavailable. Isolated body-movement sensitivity and body-part localization are
   different future measurements, with no established resolution.
 
+- Operator labels (`docs/console.md`) are reports with server UTC times, never
+  derived from CSI. Unlabeled time is not empty. A prior statement stays a draft
+  until reconfirmed and is never backdated. Export trims a declared 5-second
+  margin at both ends and keeps one recording session in one split.
+
 ## Where to record new evidence
 
 - [People-first iteration log](people-first-20261214.md): attempts, failures,

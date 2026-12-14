@@ -1,0 +1,151 @@
+# Live console and labeling
+
+A local web page that shows each node's live radio-channel traces and records what
+you report about each room. **It is not a person detector.** Every node's person
+presence stays `unknown`, and no position, silhouette or coordinate is drawn.
+
+## Open it
+
+On codinghome, from the repository:
+
+```bash
+python3 -m csi_lab.console serve --tailnet
+```
+
+It prints the address to open, normally `http://codinghome.<your-tailnet>.ts.net:8790/`
+(the short name `http://codinghome:8790/` also works with MagicDNS).
+`--tailnet` adds the tailnet address to loopback; nothing is bound to the public
+interface and no DNS, tunnel or host setting changes, so the page is not on the
+public internet. There is no password. A tailnet caller must be a device signed
+in as a listed user (checked with `tailscale whois`; tagged machines are refused):
+put `"tailnet_users": ["you@example.com"]` in `data/console/nodes.json` or pass
+`--allow-user`. Processes on codinghome itself are trusted. Pages from other sites
+are refused (Host and Origin checks plus a required request header).
+
+To keep it running after the terminal closes, as a transient user unit that does
+not survive a reboot:
+
+```bash
+systemd-run --user --unit=csi-lab-console --working-directory="$PWD" \
+  --property=KillMode=mixed --property=TimeoutStopSec=45 --property=UMask=0077 \
+  --setenv=PATH="$PATH" "$(command -v python3)" -u -m csi_lab.console serve --tailnet
+systemctl --user status csi-lab-console
+systemctl --user stop csi-lab-console      # stops captures cleanly first
+```
+
+Useful options: `--allow-user LOGIN`, `--autostart NODE_ID`, `--minutes 60` (capture limit per Start),
+`--segment-seconds 300`, `--min-free-gb 5`, `--port`, `--data`, `--config`,
+`--intake FILE`.
+
+Without hardware:
+
+```bash
+python3 -m csi_lab.console serve --demo --data data/console-demo     # SYNTHETIC nodes
+python3 -m csi_lab.console serve --data data/console-replay --replay past=data/some-capture
+```
+
+A replay shows recorded frames at their recorded pace (`--replay-speed` changes
+it) and cannot be labeled. The pace comes from ingestion times, so a capture
+imported from a file or a finished log replays almost at once. Only one console
+can own a data directory.
+
+## Nodes
+
+Copy `examples/console-nodes.example.json` to `data/console/nodes.json` (ignored by
+git; device serial numbers are private). Each real node is captured by
+[`tools/remote_capture.py`](remote-capture.md) with its ownership guard, raw
+retention and transport record; use an exact `/dev/serial/by-id/` entry. Set
+`room` to a name you recognise. Transports are `ssh`, `synthetic` and `replay`.
+
+## Guided use
+
+1. **Start capture** on a node. It runs in 300-second segments until you stop it
+   or the time limit passes. There is a gap of a few seconds between segments.
+2. Wait for **Streaming**. A node with no frame for five seconds shows **STALE**
+   and drops its current values. Three attempts without frames stop as **Failed**
+   with the transport's error.
+3. **Report what is true now** in that node's room: person seated, standing, still
+   or moving; room empty (needs a ticked confirmation that no person or pet is
+   there); or unknown. A new report ends the previous one on that node. **End
+   label** when it stops being true. Reports are not ended for you.
+4. Fix mistakes: **Undo** reverses the latest change, **Correct** edits type or
+   times with a reason, **Void** withdraws a report. All of it stays in the log.
+   After 60 seconds Undo no longer reopens a report, because that would claim all
+   the time since; use Correct.
+5. **Stop capture**, choose the session, **Export**.
+
+An earlier statement imported with `--intake` appears as *Waiting for your
+confirmation*. Confirming starts a label at that moment; nothing earlier is
+filled in.
+
+Time without a report is **unlabeled**, never empty.
+
+## What the traces are
+
+Each two-second window uses the dominant source/PHY group and the definitions of
+[`csi_lab.presence`](presence.md): log amplitude per subcarrier index.
+
+| Track | Meaning |
+| --- | --- |
+| Operator report | What you said, in orange. Not derived from the signal |
+| Channel activity | Median within-window variation (unscaled MAD) |
+| Channel change | Median shift from the same group's previous window |
+| Signal level | Median log amplitude |
+| Frames per second | Valid frames received |
+| Signal by subcarrier index | Window median per index; index is not a frequency map |
+
+A gap means no frames, or too few in one group (under 5, or a pause over 1 s).
+Slow links show many gaps. Motion, people, fans, interference, traffic and gain
+can all move these traces. Queue drops come from the firmware's five-second
+counter reports; parse rejects include the usual partial first line of a segment.
+
+## Private data and export
+
+Everything is under `data/console/` (ignored, private permissions):
+
+| Path | Content |
+| --- | --- |
+| `labels.jsonl` | Append-only actions with before/after records |
+| `sessions/rec-*/NODE/seg-NNNN/` | Unmodified `remote_capture.py` envelopes |
+| `exports/exp-*/` | `manifest.json` and labeled slices |
+
+A recording session starts when a capture starts while none is running. Export
+(button, or `python3 -m csi_lab.console export --session rec-...`) trims **5
+seconds from both ends** of every ended label and copies the matching frame rows
+unchanged into a slice that `csi_lab.presence extract` reads. It lists what it
+left out: open, voided, shorter than the margins, or in a segment that had not
+completed. The manifest carries label provenance, the audit actions and the
+clock statement. Original captures are never modified.
+
+Both label and frame times are codinghome UTC. A label time is when your click
+arrived, not when the room changed; a frame time is host ingestion after USB and
+SSH, not radio reception. The margin is a declared allowance, not a measured
+error bound. Slices keep the recording session ID: keep all slices of one session
+in the same calibration or held-out split. `presence fit` still needs your own
+[empty declarations](presence.md#commands-and-calibration-boundary).
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+npm install --prefix /path/to/scratch playwright-core@1.59.1
+PLAYWRIGHT_CORE=/path/to/scratch/node_modules/playwright-core node tests/ui/check_console.mjs
+```
+
+The browser check runs the real server with synthetic nodes in the managed
+Playwright browser on Bench (loopback exposed to it) and verifies the Agentation
+toolbar mounts, labeling, correction, undo, export, replay, stale and disconnect
+states. Synthetic results show software behavior, not sensing accuracy.
+
+## Limits
+
+- No calibrated model, person/pet classification, position or 3D view.
+- The Agentation toolbar loads from `esm.sh`; without internet in the browser the
+  console still works and the toolbar is absent. Over plain HTTP the browser may
+  refuse the toolbar's clipboard copy.
+- Nodes are independent rooms and radios. A shared time axis is not radio
+  synchronization.
+- A busy node's captures grow by about 0.6 GB per hour (measured on Bench at
+  40 frames per second). Nothing is deleted automatically.
+- A console that is killed rather than stopped can leave the current segment
+  running until its own time limit.

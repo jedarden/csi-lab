@@ -34,5 +34,9 @@ Forgejo is authoritative; GitHub is a server-side public mirror. Work on `main`.
   services paused; their restart is not a prerequisite for this independent system.
 - Managed bench changes belong in `declarative-config` through its NixOS/GitOps flow.
 - The product needs guided deployment, node calibration, health diagnostics, and an
-  understandable 3D view with uncertainty/stale states. No product UI exists yet.
-  Every future UI entry point must mount Agentation and verify agentation-root.
+  understandable 3D view with uncertainty/stale states. That product UI does not
+  exist yet; `csi_lab/console.py` is a channel-trace and operator-labeling console
+  (`docs/console.md`). Every UI entry point must mount Agentation and verify
+  agentation-root; after UI changes run `tests/ui/check_console.mjs`.
+- Operator labels are ground truth records. Only an explicit operator action may
+  create, extend or end one, and `empty` needs explicit confirmation.

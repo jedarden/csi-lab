@@ -118,6 +118,9 @@ an unbounded drain. Available raw bytes and metadata remain preserved; forced
 termination beyond those bounds cannot claim a complete stream. No boundary is trimmed or
 repaired: partial first/final rows and malformed internal rows stay in `raw.log`.
 
+The reader also checks its output pipe about once a second and stops if the
+controller has gone, so a silent board does not hold its port until the deadline.
+
 Success requires producer, original capture and summary exit codes all zero,
 a remote terminal-restoration acknowledgement, and equality between remote bytes
 read, remote bytes sent and local raw-file size. A successful consumer cannot hide
