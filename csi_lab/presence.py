@@ -13,6 +13,8 @@ import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from . import storage
+
 
 GROUP_FIELDS = (
     "mac", "channel", "secondary_channel", "len", "sig_mode", "mcs", "bandwidth",
@@ -53,7 +55,7 @@ def _json(path):
 
 
 def _digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    return storage.digest(path)
 
 
 def _median(values):
@@ -175,7 +177,7 @@ def extract(capture: Path, *, window_seconds=1.0, min_frames=8,
     previous = None
     elapsed_us = 0
     timing_error = None
-    with (capture / "frames.jsonl").open(encoding="utf-8") as source:
+    with storage.open_text(capture / "frames.jsonl") as source:
         for number, line in enumerate(source, 1):
             count += 1
             try:

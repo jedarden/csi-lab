@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from csi_lab import presence  # noqa: E402
+from csi_lab import presence, storage  # noqa: E402
 from csi_lab.labels import iso, parse_time  # noqa: E402
 
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "data" / "console"
@@ -63,8 +63,8 @@ def start(url: str, data: Path, minutes: float) -> dict:
 def _blocks(node: Path, begin: datetime, end: datetime, seconds: float) -> dict:
     """Frame lines of one board inside the window, grouped by host-time block."""
     blocks = {}
-    for path in sorted(node.glob("seg-*/capture/frames.jsonl")):
-        with path.open("rb") as source:
+    for capture in sorted(node.glob("seg-*/capture")):
+        with storage.open_binary(capture / "frames.jsonl") as source:
             for line in source:
                 try:
                     moment = parse_time(json.loads(line)["host_received_at"])

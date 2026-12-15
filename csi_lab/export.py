@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import uuid
 
+from . import storage
 from .labels import CLOCK_BASIS, LabelStore, TRANSITION_MARGIN_SECONDS, iso, parse_time
 
 
@@ -44,7 +45,7 @@ def session_segments(session_dir: Path):
 
 def _frames(path: Path):
     """Yield complete frame lines with their ingestion times."""
-    with path.open("rb") as source:
+    with storage.open_binary(path) as source:
         for line in source:
             if not line.endswith(b"\n"):
                 break  # Still being written.
@@ -127,7 +128,7 @@ def export_session(root: Path, session_id: str, *, margin_seconds=TRANSITION_MAR
         if not overlapping:
             continue
         frames = list(_frames(segment["capture"] / "frames.jsonl"))
-        original = _sha256((segment["capture"] / "frames.jsonl").read_bytes())
+        original = storage.digest(segment["capture"] / "frames.jsonl")
         metadata = segment["metadata"]
         for record, (usable_start, usable_end) in overlapping:
             chosen = [line for moment, line in frames

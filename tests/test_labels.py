@@ -7,10 +7,11 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
-from csi_lab import presence
+from csi_lab import presence, storage
 from csi_lab.export import export_session
 from csi_lab.labels import LabelError, LabelStore, iso
 from csi_lab.synthetic_stream import row
@@ -325,6 +326,23 @@ class ExportTests(LabelCase):
     def digest(self):
         return {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in (self.root / "sessions").rglob("*") if p.is_file()}
+
+    def test_export_of_a_compressed_segment_matches_the_plain_one(self):
+        capture = self.segment()
+        self.interval(10, 30)
+        plain = export_session(self.root, self.session, store=self.store)
+        before = (capture / "frames.jsonl").read_bytes()
+        storage.compress_capture(capture, now=time.time() + 600)
+        self.assertFalse((capture / "frames.jsonl").exists())
+        packed = export_session(self.root, self.session, store=self.store)
+        [a], [b] = plain["manifest"]["slices"], packed["manifest"]["slices"]
+        self.assertEqual((a["frames"], a["capture_sha256"]), (b["frames"], b["capture_sha256"]))
+        read = lambda result, piece: json.loads((Path(result["path"]) / piece["path"] / "metadata.json").read_text())
+        self.assertEqual(read(plain, a)["derived_from"]["frames_sha256"],
+                         read(packed, b)["derived_from"]["frames_sha256"])
+        self.assertEqual((Path(plain["path"]) / a["path"] / "frames.jsonl").read_bytes(),
+                         (Path(packed["path"]) / b["path"] / "frames.jsonl").read_bytes())
+        self.assertEqual(storage.open_binary(capture / "frames.jsonl").read(), before)
 
     def test_margins_exclusions_and_untouched_originals(self):
         capture = self.segment()

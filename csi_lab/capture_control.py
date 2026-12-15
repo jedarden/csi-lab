@@ -22,6 +22,7 @@ import threading
 import time
 import uuid
 
+from . import storage
 from .live import BUCKET_SECONDS, STALE_SECONDS, StreamAnalyzer
 
 
@@ -186,7 +187,7 @@ def replay_lines(path: Path):
     path = Path(path)
     capture = path / "capture" if (path / "capture").is_dir() else path
     times = {}
-    with (capture / "frames.jsonl").open(encoding="utf-8") as source:
+    with storage.open_text(capture / "frames.jsonl") as source:
         for line in source:
             try:
                 frame = json.loads(line)
@@ -197,7 +198,7 @@ def replay_lines(path: Path):
     if not times:
         raise ValueError("replay capture has no timed frames")
     first = offset_time = min(times.values())
-    with (capture / "raw.log").open("rb") as source:
+    with storage.open_binary(capture / "raw.log") as source:
         for number, line in enumerate(source, 1):
             offset_time = times.get(number, offset_time)
             yield max(0.0, offset_time - first), line.rstrip(b"\n")

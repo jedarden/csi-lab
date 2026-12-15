@@ -5,6 +5,8 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 
+from . import storage
+
 
 GROUP_FIELDS = ("mac", "channel", "secondary_channel", "len", "sig_mode", "mcs",
                 "bandwidth", "stbc", "rx_format", "rx_state")
@@ -90,7 +92,7 @@ def summarize(directory: Path) -> dict:
     with (directory / "metadata.json").open(encoding="utf-8") as source:
         metadata = json.load(source)
     groups = defaultdict(list)
-    with (directory / "frames.jsonl").open(encoding="utf-8") as source:
+    with storage.open_text(directory / "frames.jsonl") as source:
         for line in source:
             frame = json.loads(line)
             key = tuple(frame["source"].get(field) for field in GROUP_FIELDS)

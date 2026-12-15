@@ -59,7 +59,7 @@ retention and transport record; use an exact `/dev/serial/by-id/` entry. Set
 
 ## Version
 
-The page header shows the console's version (`v0.2.0`), the semver from
+The page header shows the console's version (`v0.2.1`), the semver from
 `pyproject.toml`. Quote it when reporting a problem. Page files are read when the
 console starts, so restart it after updating the checkout.
 
@@ -157,6 +157,18 @@ for job in "start 03:00" "report 05:05"; do set -- $job
     --on-calendar="*-*-* $2:00 America/New_York" "$(command -v python3)" tools/night_baseline.py $1
 done
 systemctl --user stop csi-night-start.timer csi-night-report.timer   # to turn it off
+```
+
+`tools/compact_captures.py` gzips finished segments in place (about 7x smaller;
+a night drops from 3.4 GB to roughly 0.5 GB). It replaces a file only after its
+compressed copy decompresses to identical bytes, skips segments still being
+written, and every reader (`csi_lab/storage.py`) takes either form and hashes
+the uncompressed bytes, so recorded checksums stay valid. Run it daily after the
+report:
+
+```bash
+systemd-run --user --unit=csi-night-compact --working-directory="$PWD" --property=UMask=0077 \
+  --on-calendar="*-*-* 05:30:00 America/New_York" "$(command -v python3)" tools/compact_captures.py
 ```
 
 The console must be running with `--minutes` of at least 120, and it stops
