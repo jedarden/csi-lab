@@ -164,7 +164,12 @@ a night drops from 3.4 GB to roughly 0.5 GB). It replaces a file only after its
 compressed copy decompresses to identical bytes, skips segments still being
 written, and every reader (`csi_lab/storage.py`) takes either form and hashes
 the uncompressed bytes, so recorded checksums stay valid. Run it daily after the
-report:
+report. The same run keeps free space up on its own: below 12 GB it deletes the
+oldest nightly recordings until 16 GB is free, never the newest seven nights,
+never a night an operator label overlaps or an export or calibration names, and
+never a manual recording. A deleted night keeps its night record, drift report and
+a `pruned.json` saying why. `--dry-run` shows what it would do, `--no-prune`
+compresses only.
 
 ```bash
 systemd-run --user --unit=csi-night-compact --working-directory="$PWD" --property=UMask=0077 \
