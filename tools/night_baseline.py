@@ -60,10 +60,14 @@ def start(url: str, data: Path, minutes: float) -> dict:
     return record
 
 
-def _blocks(node: Path, begin: datetime, end: datetime, seconds: float) -> dict:
-    """Frame lines of one board inside the window, grouped by host-time block."""
-    blocks = {}
+def _segments(node: Path, begin: datetime, end: datetime):
+    """Yield (capture directory, first frame time, frame lines inside the window) per segment.
+
+    A segment is analysed alone: a board that resets when a segment opens restarts its
+    device clock there, and the analysis rejects any span that contains such a restart.
+    """
     for capture in sorted(node.glob("seg-*/capture")):
+        lines, first = [], None
         with storage.open_binary(capture / "frames.jsonl") as source:
             for line in source:
                 try:
@@ -71,8 +75,10 @@ def _blocks(node: Path, begin: datetime, end: datetime, seconds: float) -> dict:
                 except (ValueError, KeyError):
                     continue  # A line still being written is not a frame yet.
                 if begin <= moment <= end:
-                    blocks.setdefault(int((moment - begin).total_seconds() // seconds), []).append(line)
-    return blocks
+                    first = first or moment
+                    lines.append(line)
+        if lines:
+            yield capture, first, lines
 
 
 def _difference(first, second) -> float:
@@ -80,20 +86,21 @@ def _difference(first, second) -> float:
 
 
 def analyse_board(node: Path, begin, end, block_seconds, min_windows) -> dict:
-    metadata = next(node.glob("seg-*/capture/metadata.json"), None)
-    blocks = _blocks(node, begin, end, block_seconds)
-    result = {"frames": sum(map(len, blocks.values()))}
-    if metadata is None or not blocks:
-        return {**result, "status": "no_frames"}
-    windows = {}  # source/PHY group -> block -> available windows
+    windows, frames = {}, 0  # source/PHY group -> block -> available windows
     with tempfile.TemporaryDirectory(prefix="csi-night-") as scratch:
-        Path(scratch, "metadata.json").write_bytes(metadata.read_bytes())
-        for index, lines in sorted(blocks.items()):
+        for capture, first, lines in _segments(node, begin, end):
+            frames += len(lines)
+            block = int((first - begin).total_seconds() // block_seconds)
+            Path(scratch, "metadata.json").write_bytes((capture / "metadata.json").read_bytes())
             Path(scratch, "frames.jsonl").write_bytes(b"".join(lines))
             for group in presence.extract(Path(scratch), context_id="night")["groups"]:
-                available = [w for w in group["windows"] if w["status"] == "available"]
-                if len(available) >= min_windows:
-                    windows.setdefault(group["group_id"], {})[index] = available
+                windows.setdefault(group["group_id"], {}).setdefault(block, []).extend(
+                    w for w in group["windows"] if w["status"] == "available")
+    result = {"frames": frames}
+    if not frames:
+        return {**result, "status": "no_frames"}
+    windows = {g: {b: ws for b, ws in blocks.items() if len(ws) >= min_windows} for g, blocks in windows.items()}
+    windows = {g: blocks for g, blocks in windows.items() if blocks}
     if not windows:
         return {**result, "status": "too_few_usable_windows"}
     group, chosen = max(windows.items(), key=lambda item: sum(map(len, item[1].values())))
