@@ -20,6 +20,29 @@ ACTIVE_STATUSES = ("running", "starting")
 MIN_AGE_SECONDS = 120
 _CHUNK = 1 << 20
 
+# Capture storage belongs on the big disk, not in the repository: nightly bursts
+# write tens of gigabytes in two hours, and the repository disk is the small one.
+RELOCATED_DATA = Path("/data/coding-home/csi-lab-console")
+
+
+def default_data_root(repository):
+    """Where the console and its tools keep recordings, oldest decision first.
+
+    ``CSI_LAB_DATA`` overrides everything for one process. After the operator
+    moves the console root to ``RELOCATED_DATA`` (a cutover done with the
+    console stopped, since recording holds open files there), that root is used
+    because a moved root always carries its ``sessions/`` directory; a bare or
+    stray directory there does not flip storage. Until the move, and on hosts
+    without that disk path, the repository-local ``data/console`` keeps working
+    unchanged.
+    """
+    override = os.environ.get("CSI_LAB_DATA")
+    if override:
+        return Path(override)
+    if (RELOCATED_DATA / "sessions").is_dir():
+        return RELOCATED_DATA
+    return Path(repository) / "data" / "console"
+
 
 def open_binary(path):
     path = Path(path)

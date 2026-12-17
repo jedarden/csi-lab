@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from csi_lab import presence, storage  # noqa: E402
 from csi_lab.labels import iso, parse_time  # noqa: E402
 
-DEFAULT_DATA = Path(__file__).resolve().parents[1] / "data" / "console"
+DEFAULT_DATA = storage.default_data_root(Path(__file__).resolve().parents[1])
 
 
 def _write(path: Path, value):

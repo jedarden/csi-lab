@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from csi_lab import storage  # noqa: E402
 from csi_lab.labels import LabelStore, iso, parse_time  # noqa: E402
 
-DEFAULT_DATA = Path(__file__).resolve().parents[1] / "data" / "console"
+DEFAULT_DATA = storage.default_data_root(Path(__file__).resolve().parents[1])
 
 
 def compact(data: Path, dry_run=False) -> dict:

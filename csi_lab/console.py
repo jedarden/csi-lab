@@ -34,6 +34,7 @@ from .capture_control import Controller, NodeConfig, REPOSITORY, load_nodes
 from .export import export_session
 from .labels import LabelError, LabelStore, TRANSITION_MARGIN_SECONDS
 from .live import BUCKET_SECONDS, PROFILE_CEILING, WINDOW_POLICY
+from .storage import default_data_root
 
 
 WEB = Path(__file__).with_name("web")
@@ -357,8 +358,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("serve", help="run the web console")
-    run.add_argument("--data", type=Path, default=REPOSITORY / "data" / "console",
-                     help="private data root (default: data/console, ignored by git)")
+    run.add_argument("--data", type=Path, default=default_data_root(REPOSITORY),
+                     help="private data root (default: the relocated root once moved there, "
+                          "else data/console, ignored by git)")
     run.add_argument("--config", type=Path, help="node configuration (default: DATA/nodes.json)")
     run.add_argument("--port", type=int, default=8790)
     run.add_argument("--tailnet", action="store_true", help="also listen on this host's tailnet address")
@@ -375,7 +377,7 @@ def main(argv=None) -> int:
     run.add_argument("--segment-seconds", type=float, default=300.0)
     run.add_argument("--min-free-gb", type=float, default=5.0)
     out = commands.add_parser("export", help="export one recording session's labelled intervals")
-    out.add_argument("--data", type=Path, default=REPOSITORY / "data" / "console")
+    out.add_argument("--data", type=Path, default=default_data_root(REPOSITORY))
     out.add_argument("--session", required=True)
     out.add_argument("--margin-seconds", type=float, default=TRANSITION_MARGIN_SECONDS)
     args = parser.parse_args(argv)
