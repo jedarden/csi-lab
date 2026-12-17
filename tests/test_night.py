@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from csi_lab.parser import CSIParser, LEGACY_HEADER
 from csi_lab.synthetic_stream import row
@@ -55,3 +56,27 @@ class NightReportTests(unittest.TestCase):
         self.assertGreater(second["largest_step"], 0.02)
         self.assertGreater(second["against_earlier"]["2026-01-01"], 0.02)
         self.assertEqual(list((self.data).glob("labels.jsonl")), [])
+
+
+class SlowStartTests(unittest.TestCase):
+    def run_start(self, sessions):
+        states = iter(sessions)
+
+        def call(url, path, body=None, timeout=30):
+            if path == "/api/capture/start-all":
+                raise TimeoutError("timed out")
+            return {"session_id": next(states)}
+
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(night_baseline, "_call", call), \
+                mock.patch.object(night_baseline.time, "sleep"):
+            record = night_baseline.start("http://unused", Path(directory), 120, wait_seconds=0)
+            self.assertEqual(len(list(Path(directory, "night").glob("*.json"))), 1)
+            return record
+
+    def test_a_start_that_outlasts_the_request_is_still_recorded(self):
+        self.assertEqual(self.run_start(["old", "new", "new"])["session_id"], "new")
+
+    def test_a_start_that_never_happens_is_not_attributed_to_the_old_session(self):
+        with self.assertRaises(SystemExit):
+            self.run_start(["old", "old"])

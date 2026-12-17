@@ -17,6 +17,7 @@ from pathlib import Path
 import statistics
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 
@@ -34,24 +35,43 @@ def _write(path: Path, value):
         json.dump(value, output, indent=2)
 
 
-def _call(url, path, body=None):
+def _call(url, path, body=None, timeout=30):
     request = urllib.request.Request(url + path, method="GET" if body is None else "POST",
                                      data=None if body is None else json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json", "X-CSI-Console": "1"})
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.load(response)
 
 
-def start(url: str, data: Path, minutes: float) -> dict:
+def _new_session(url, before, wait_seconds, poll_seconds=5):
+    """The session a slow start-all eventually opened, or None."""
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        try:
+            session = _call(url, "/api/state")["session_id"]
+            if session and session != before:
+                return session
+        except (TimeoutError, urllib.error.URLError):
+            pass  # The console is still busy starting boards.
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(poll_seconds)
+
+
+def start(url: str, data: Path, minutes: float, wait_seconds: float = 300) -> dict:
     started = datetime.now(timezone.utc)
     refused = None
+    before = _call(url, "/api/state", timeout=wait_seconds)["session_id"]
     try:
-        _call(url, "/api/capture/start-all", {"minutes": minutes})
+        _call(url, "/api/capture/start-all", {"minutes": minutes}, timeout=wait_seconds)
+    except TimeoutError:  # No answer yet does not mean no recording.
+        if not _new_session(url, before, wait_seconds):
+            raise SystemExit("capture did not start: the console did not answer")
     except urllib.error.HTTPError as error:  # Already capturing is still a recording to analyse.
         refused = json.load(error).get("error")
         if refused != "every board is already capturing":  # An old session is not tonight's.
             raise SystemExit(f"capture did not start: {refused}")
-    session = _call(url, "/api/state")["session_id"]
+    session = _call(url, "/api/state", timeout=wait_seconds)["session_id"]
     if not session:
         raise SystemExit(f"no recording session started: {refused}")
     record = {"session_id": session, "started_at": iso(started), "minutes": minutes, "refused": refused,
