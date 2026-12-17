@@ -7,11 +7,11 @@
     "shard_split": 98304,
     "shard_target": 32768
   },
-  "created_at": "2026-12-17T04:20:21.506905167Z",
-  "event_count": 80,
+  "created_at": "2026-12-17T04:20:58.9539284Z",
+  "event_count": 83,
   "format": "checkpoint-set-v2",
   "issue_count": 13,
-  "max_local_ingestion_sequence": 80,
+  "max_local_ingestion_sequence": 83,
   "profile": "native-v1",
   "receipt_count": 0,
   "redaction_record_count": 0,
@@ -19,20 +19,20 @@
   "segments": [],
   "shards": [
     {
-      "byte_length": 42575,
+      "byte_length": 43059,
       "class": "issue",
       "has_oversize_records": false,
-      "path": "set/shard/90270681674822c43edd1bcb8964fcbd70a8d604ab3466425abaa8a77b389fcb.jsonl",
+      "path": "set/shard/04c40af94551d414923a889926184585c05aa02f29f09fd59990ec82e93ff05f.jsonl",
       "prefix": "",
       "record_count": 13,
-      "sha256": "90270681674822c43edd1bcb8964fcbd70a8d604ab3466425abaa8a77b389fcb"
+      "sha256": "04c40af94551d414923a889926184585c05aa02f29f09fd59990ec82e93ff05f"
     }
   ],
-  "snapshot_sequence": 80,
+  "snapshot_sequence": 83,
   "store_uuid": "15920bb0-5108-cfa8-f7fc-ae56fd30b66e",
   "tail": {
-    "byte_length": 29574,
-    "event_count": 80,
+    "byte_length": 30617,
+    "event_count": 83,
     "has_oversize_records": false,
     "origin_range": {
       "first": [
@@ -41,15 +41,15 @@
       ],
       "last": [
         "15920bb0-5108-cfa8-f7fc-ae56fd30b66e",
-        80
+        83
       ]
     },
-    "path": "set/seg/d231bf62f37af116ce3832900f970d72bc6bc410c3a3f6b9375854100a2adb19.jsonl",
+    "path": "set/seg/447e36af9abff787a4b0fa30c7fa455615b5ef79d97a30499e374d5bba92848e.jsonl",
     "sequence_range": [
       1,
-      80
+      83
     ],
-    "sha256": "d231bf62f37af116ce3832900f970d72bc6bc410c3a3f6b9375854100a2adb19"
+    "sha256": "447e36af9abff787a4b0fa30c7fa455615b5ef79d97a30499e374d5bba92848e"
   },
-  "total_record_count": 93
+  "total_record_count": 96
 }
