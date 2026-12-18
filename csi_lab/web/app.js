@@ -1,4 +1,6 @@
 // CSI Lab console. Traces describe radio-channel change; only the operator says who is there.
+import { createActivity } from '/activity.js';
+
 const POLL_MS = 1000;
 const LOST_AFTER_MS = 4000;
 const HISTORY_S = 1800;
@@ -889,6 +891,8 @@ function renderAllBoards() {
 function render() {
   setText($('#version'), `v${state.version}`);
   renderAllBoards();
+  const recording = state.nodes.some((n) => !n.replay && ['starting', 'streaming', 'stale', 'stopping'].includes(n.status));
+  activity.sessions(state.sessions, recording ? state.session_id : null);
   renderRooms();
   for (const node of state.nodes) renderCard(node);
   renderDrafts();
@@ -897,6 +901,20 @@ function render() {
   connectionWatch();
   drawAll();
 }
+
+const activity = createActivity({
+  getState: () => state,
+  getPoints: (id) => points.get(id) ?? [],
+  now,
+  roomOf: (node) => node.room || node.id,
+  fetchJson: async (path) => {
+    const response = await fetch(path);
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || `request failed (${response.status})`);
+    return value;
+  },
+});
+activity.start();
 
 $('#start-all').addEventListener('click', () => act('/api/capture/start-all', {}));
 $('#stop-all').addEventListener('click', () => act('/api/capture/stop-all', {}));

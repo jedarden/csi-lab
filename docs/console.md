@@ -59,7 +59,7 @@ retention and transport record; use an exact `/dev/serial/by-id/` entry. Set
 
 ## Version
 
-The page header shows the console's version (`v0.2.1`), the semver from
+The page header shows the console's version (`v0.3.0`), the semver from
 `pyproject.toml`. Quote it when reporting a problem. Page files are read when the
 console starts, so restart it after updating the checkout.
 
@@ -178,6 +178,36 @@ systemd-run --user --unit=csi-night-compact --working-directory="$PWD" --propert
 
 The console must be running with `--minutes` of at least 120, and it stops
 captures when disk space falls to its free-space floor.
+
+## Detected activity (3D particle view)
+
+The **Detected activity** panel draws what the boards' radio channels are doing, live or
+from a finished recording. Each board is an emitter inside a box for its room. The more its
+channel changes beyond that board's own normal, the more particles it throws. The scene turns
+(drag, or arrow keys) and zooms (scroll). An orange room outline is what *you* reported, kept
+visually apart from the blue algorithm activity.
+
+What it is, and is not:
+
+- **Not a position.** The room boxes and board spots are a schematic, not measured. A particle's
+  place inside its room is decoration: the data has no position. Nothing here says anyone is
+  present. The page says this beside the scene.
+- **The score** is the board's temporal variability, minus that board's own median, in units of
+  its own spread (a robust z-score). Live uses the board's previous ten minutes, excluding the
+  newest thirty seconds, so it needs about a minute to learn its normal. A stored session uses its
+  own whole recording as normal.
+- **Stored sessions** are scored per receiver/transmitter link, then a board's score is the median
+  over the links it hears, so one transmitter changing by itself does not move a board that hears
+  three or more. With two links the median is their average, and with one it is that link: the
+  readout says how many transmitters a score spans. Times are anchored to the segment's last frame,
+  because a board can hand over several seconds of older frames when a segment opens.
+- "Normal", "above normal" (score 2 or more) and "well above normal" (4 or more) are display words
+  for the score, not a detector threshold.
+- Replays are prepared in the background the first time (a two-hour night takes a few minutes) and
+  cached under `data/console/activity/`, which is private and never committed.
+
+Real placement needs measured board and transmitter positions and a localisation method tested against
+known positions; the view does not claim it.
 
 ## Tests
 

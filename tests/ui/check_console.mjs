@@ -28,6 +28,20 @@ const imported = spawnSync('bash', ['-c', 'set -o pipefail; python3 -m csi_lab.s
   'python3 -m csi_lab capture --input - --synthetic --output "$0" --node stored --session stored --label unlabeled', replay], { cwd: repo });
 assert.equal(imported.status, 0, String(imported.stderr));
 
+// A finished two-board session with a synthetic burst from 60 s to 80 s, for the activity replay.
+const burstSession = 'rec-20260101T080000Z-burst';
+const burstWritten = spawnSync('python3', ['-c', [
+  'import json, sys',
+  'from pathlib import Path',
+  "sys.path.insert(0, 'tests')",
+  'import test_activity as t',
+  'session = Path(sys.argv[1])',
+  "t.write_board(session, 'syn-live', ['02:00:00:00:00:01', '02:00:00:00:00:02', '02:00:00:00:00:03'], bursts={i: [(60, 80)] for i in range(3)})",
+  "t.write_board(session, 'syn-quiet', ['02:00:00:00:00:05'])",
+  "(session / 'session.json').write_text(json.dumps({'nodes': [{'id': 'syn-live', 'room': 'synthetic office'}, {'id': 'syn-quiet', 'room': 'synthetic closet'}]}))",
+].join('\n'), join(data, 'sessions', burstSession)], { cwd: repo });
+assert.equal(burstWritten.status, 0, String(burstWritten.stderr));
+
 writeFileSync(join(work, 'nodes.json'), JSON.stringify({ nodes: [
   // Two boards in one room: a single report must cover both.
   { id: 'syn-live', transport: 'synthetic', room: 'synthetic office', rate: 20 },
@@ -232,15 +246,43 @@ try {
   await page.locator('#all-status').filter({ hasText: 'No board is capturing' }).waitFor();
   assert.ok(await page.locator('#stop-all').isDisabled());
   check('Stop all boards stops every capture');
+  await page.selectOption('#export-session', { index: 0 }); // The newest, not the stored fixture the page kept selected.
   await page.locator('#export').click();
   await page.locator('#export-result').filter({ hasText: 'Exported' }).waitFor();
   const exports = join(data, 'exports');
   const manifest = JSON.parse(readFileSync(join(exports, readdirSync(exports)[0], 'manifest.json'), 'utf8'));
-  assert.ok(manifest.slices.length >= 1 && manifest.synthetic);
+  assert.ok(manifest.slices.length >= 1 && manifest.synthetic, JSON.stringify({ ...manifest, slices: manifest.slices.length, dirs: readdirSync(exports) }).slice(0, 700));
   assert.ok(manifest.slices.every((s) => s.label === 'person_present:still'), JSON.stringify(manifest.slices));
   assert.equal(manifest.clock.transition_margin_s, 5);
   check('stop capture and export the labelled interval with margins');
 
+  // Activity view: live boards, then a stored session replayed at the burst.
+  const canvas = page.locator('#activity-canvas');
+  await page.waitForFunction(() => document.getElementById('activity-canvas').dataset.boards === '2');
+  assert.match(await page.locator('#activity').innerText(), /not where a person is/i);
+  check('activity view draws one emitter per live board and says what a particle means');
+
+  await page.selectOption('#activity-source', burstSession);
+  await page.locator('#activity-note').filter({ hasText: 'Not a person detector' }).waitFor();
+  const burstAt = Date.UTC(2026, 0, 1, 8, 0, 70) / 1000;
+  await page.locator('#activity-scrub').evaluate((node, value) => {
+    node.value = String(value);
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+  }, burstAt);
+  await page.locator('#activity-readout li[data-level="well above normal"]').filter({ hasText: 'syn-live' }).waitFor();
+  assert.match(await page.locator('#activity-readout li').filter({ hasText: 'syn-quiet' }).first().innerText(), /: normal/);
+  await page.waitForFunction(() => Number(document.getElementById('activity-canvas').dataset.particles) > 0);
+  assert.equal(await canvas.evaluate((node) => node.dataset.boards), '2');
+  if (shots) await canvas.screenshot({ path: join(shots, 'activity-burst.png') });
+  const turnedFrom = await canvas.screenshot();
+  await canvas.dispatchEvent('pointerdown', { clientX: 300, clientY: 150, pointerId: 1 });
+  await canvas.dispatchEvent('pointermove', { clientX: 380, clientY: 150, pointerId: 1 });
+  await canvas.dispatchEvent('pointerup', { pointerId: 1 });
+  await page.waitForTimeout(300);
+  assert.notDeepEqual(await canvas.screenshot(), turnedFrom, 'dragging should turn the scene');
+  check('a stored session replays: the burst board is well above normal, the quiet board normal, particles appear and the scene turns');
+
+  await page.selectOption('#activity-source', 'live');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(1200);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

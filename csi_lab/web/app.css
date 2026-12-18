@@ -84,3 +84,8 @@ dialog label.check { flex-direction: row; gap: 8px; align-items: flex-start; }
            border-radius: 6px; padding: 6px 8px; font-size: 0.8rem; white-space: pre; font-variant-numeric: tabular-nums; }
 body.disconnected #timeline, body.disconnected main, body.disconnected #drafts { opacity: 0.45; }
 a { color: var(--algorithm); }
+#activity-canvas { height: 380px; cursor: grab; touch-action: none; border: 1px solid var(--line); border-radius: 8px; }
+#activity-canvas:active { cursor: grabbing; }
+#activity-scrub { flex: 1 1 220px; }
+#activity-readout { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+#activity-readout li[data-level="above normal"], #activity-readout li[data-level="well above normal"] { color: var(--ink); font-weight: 600; }

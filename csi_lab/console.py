@@ -29,7 +29,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import uuid
 
-from . import __version__
+from . import __version__, activity
 from .capture_control import Controller, NodeConfig, REPOSITORY, load_nodes
 from .export import export_session
 from .labels import LabelError, LabelStore, TRANSITION_MARGIN_SECONDS
@@ -39,7 +39,8 @@ from .storage import default_data_root
 
 WEB = Path(__file__).with_name("web")
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-          "/app.css": ("app.css", "text/css"), "/agentation.js": ("agentation.js", "text/javascript")}
+          "/app.css": ("app.css", "text/css"), "/agentation.js": ("agentation.js", "text/javascript"),
+          "/activity.js": ("activity.js", "text/javascript")}
 BODY_LIMIT = 16384
 POST_HEADER = "X-CSI-Console"
 
@@ -50,6 +51,36 @@ class Console:
     def __init__(self, controller: Controller, store: LabelStore):
         self.controller, self.store = controller, store
         self.boot_id = uuid.uuid4().hex
+        self.replays: dict[str, dict] = {}  # session -> {"status": ..., "error": ...}
+        self.replay_lock = threading.Lock()
+
+    def activity(self, session):
+        """A finished session's per-board activity, computed in the background the first time."""
+        controller = self.controller
+        if session not in controller.sessions():
+            raise ValueError("no such recording session")
+        if session == controller.session_id() and any(n.running for n in controller.nodes.values()):
+            raise ValueError("this session is still recording; the live view shows it")
+        cache = controller.root / "activity" / f"{session}.json"
+        with self.replay_lock:
+            job = self.replays.get(session)
+            if cache.exists():
+                return {"status": "ready", **activity.cached(controller.root, session)}
+            if job and job["status"] == "failed":
+                del self.replays[session]  # Reported once; the next request tries again.
+                return dict(job)
+            if job is None:
+                job = self.replays[session] = {"status": "computing", "error": None}
+                threading.Thread(target=self._compute, args=(session, job), daemon=True).start()
+            return dict(job)
+
+    def _compute(self, session, job):
+        try:
+            activity.cached(self.controller.root, session)
+        except (OSError, ValueError, KeyError) as error:
+            job.update(status="failed", error=str(error))
+        else:
+            job["status"] = "ready"
 
     def state(self, since=0):
         now = time.time()
@@ -190,6 +221,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/state":
                 since = int(parse_qs(url.query).get("since", ["0"])[0])
                 return self.json(app.state(since))
+            if url.path == "/api/activity":
+                return self.json(app.activity(parse_qs(url.query).get("session", [""])[0]))
             if url.path == "/api/labels.json":
                 value = {**app.store.snapshot(), "audit": app.store.actions}
                 return self.json(value, extra=[("Content-Disposition",

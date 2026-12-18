@@ -69,6 +69,23 @@
   <canvas id="axis" style="height:16px" aria-hidden="true"></canvas>
 </section>
 
+<section id="activity" class="panel" aria-labelledby="activity-title">
+  <h2 id="activity-title">Detected activity</h2>
+  <p class="hint"><strong>Each particle is radio change one board saw. It is not where a person is.</strong>
+    The rooms and boards are a schematic, not measured positions, and nothing here says anyone is present.
+    Drag to turn the scene, scroll to zoom. An orange room outline is what <em>you</em> reported.</p>
+  <div class="toolbar">
+    <label>Show <select id="activity-source"><option value="live">Live</option></select></label>
+    <button type="button" id="activity-play" hidden>Play</button>
+    <label>Speed <select id="activity-speed" hidden></select></label>
+    <input type="range" id="activity-scrub" aria-label="Replay position" hidden>
+    <output id="activity-time"></output>
+  </div>
+  <p id="activity-note" class="hint" role="status"></p>
+  <canvas id="activity-canvas" tabindex="0" aria-label="Three-dimensional schematic of detected activity per board; arrow keys turn it"></canvas>
+  <ul id="activity-readout"></ul>
+</section>
+
 <main id="nodes"></main>
 
 <section class="panel" aria-labelledby="labels-title">
